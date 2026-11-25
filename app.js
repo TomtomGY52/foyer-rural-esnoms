@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.13";
+const APP_VERSION = "8.14";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -10,6 +10,117 @@ function safeCreateIcons() {
             console.warn("Lucide createIcons warning:", e);
         }
     }
+}
+
+// --- Payment Info Packing & Normalization Helpers ---
+function packCommentWithPaymentInfo(comment, info) {
+    const c = (comment || "").trim();
+    const inf = (info || "").trim();
+    if (!inf) return c;
+    return `[Paiement: ${inf}] ${c}`.trim();
+}
+
+function unpackCommentAndPaymentInfo(rawText) {
+    const raw = (rawText || "").trim();
+    const m = raw.match(/^\[Paiement:\s*([^\]]+)\]\s*(.*)$/s);
+    if (m) {
+        return {
+            moyen_payement_info: m[1].trim(),
+            comment: m[2].trim()
+        };
+    }
+    return {
+        moyen_payement_info: "",
+        comment: raw
+    };
+}
+
+function packReceiptComment(comment, moyen, info) {
+    const c = (comment || "").trim();
+    const m = (moyen || "Espèces").trim();
+    const inf = (info || "").trim();
+    const header = inf ? `${m} | ${inf}` : m;
+    return `[Paiement: ${header}] ${c}`.trim();
+}
+
+function unpackReceiptComment(rawText) {
+    const raw = (rawText || "").trim();
+    const match = raw.match(/^\[Paiement:\s*([^\]]+)\]\s*(.*)$/s);
+    if (match) {
+        const header = match[1].trim();
+        const comment = match[2].trim();
+        if (header.includes("|")) {
+            const parts = header.split("|");
+            return {
+                moyen_payement: parts[0].trim() || "Espèces",
+                moyen_payement_info: parts.slice(1).join("|").trim(),
+                comment: comment
+            };
+        } else {
+            return {
+                moyen_payement: header || "Espèces",
+                moyen_payement_info: "",
+                comment: comment
+            };
+        }
+    }
+    return {
+        moyen_payement: "Espèces",
+        moyen_payement_info: "",
+        comment: raw
+    };
+}
+
+function normalizeLoadedItems(col, items) {
+    if (!Array.isArray(items)) return items;
+    if (col === 'transactions') {
+        items.forEach(t => {
+            if (!t.moyen_payement_info && t.num_recu) {
+                t.moyen_payement_info = t.num_recu;
+            }
+        });
+    } else if (col === 'feteRuraleExpenses') {
+        items.forEach(e => {
+            if (!e.manifestation_id) e.manifestation_id = "man-fete-rurale";
+            if (e.commentaire) {
+                const up = unpackCommentAndPaymentInfo(e.commentaire);
+                if (up.moyen_payement_info && !e.moyen_payement_info) {
+                    e.moyen_payement_info = up.moyen_payement_info;
+                    e.commentaire = up.comment;
+                }
+            }
+        });
+    } else if (col === 'feteRuraleReceipts') {
+        items.forEach(r => {
+            if (!r.manifestation_id) r.manifestation_id = "man-fete-rurale";
+            if (r.comment) {
+                const up = unpackReceiptComment(r.comment);
+                if (up.moyen_payement && !r.moyen_payement) {
+                    r.moyen_payement = up.moyen_payement;
+                }
+                if (up.moyen_payement_info && !r.moyen_payement_info) {
+                    r.moyen_payement_info = up.moyen_payement_info;
+                }
+                r.comment = up.comment;
+            }
+        });
+    } else if (col === 'feteRuralePartners') {
+        items.forEach(p => {
+            if (!p.manifestation_id) p.manifestation_id = "man-fete-rurale";
+            if (p.suivi_par) {
+                const up = unpackCommentAndPaymentInfo(p.suivi_par);
+                if (up.moyen_payement_info && !p.moyen_payement_info) {
+                    p.moyen_payement_info = up.moyen_payement_info;
+                    p.suivi_par = up.comment;
+                }
+            }
+        });
+    } else if (col === 'feteRuraleStands') {
+        items.forEach(s => {
+            if (!s.manifestation_id) s.manifestation_id = "man-fete-rurale";
+        });
+    }
+    return items;
 }
 
 // --- Central State Store ---
@@ -277,6 +388,10 @@ function connectLocal() {
             });
             patched = true;
         }
+
+        ['transactions', 'feteRuraleExpenses', 'feteRuraleReceipts', 'feteRuralePartners', 'feteRuraleStands'].forEach(col => {
+            if (STATE[col]) normalizeLoadedItems(col, STATE[col]);
+        });
         
         if (patched) {
             saveState();
@@ -702,11 +817,7 @@ function startSupabaseSync() {
             snapshot.forEach(doc => {
                 items.push({ id: doc.id, ...doc.data() });
             });
-            if (col === 'feteRuraleStands' || col === 'feteRuraleReceipts' || col === 'feteRuraleExpenses' || col === 'feteRuralePartners') {
-                items.forEach(item => {
-                    if (!item.manifestation_id) item.manifestation_id = "man-fete-rurale";
-                });
-            }
+            items = normalizeLoadedItems(col, items);
             if (col === 'categories') {
                 if (items.length === 0) {
                     DEFAULT_CATEGORIES.forEach(dc => {
@@ -836,6 +947,7 @@ function connectFirebase() {
                         snapshot.forEach(doc => {
                             items.push({ id: doc.id, ...doc.data() });
                         });
+                        items = normalizeLoadedItems(col, items);
                         STATE[col] = items;
                         debouncedRefreshAllViews();
                     });
@@ -2204,6 +2316,12 @@ function renderGeneralExpensesList() {
             chequeBadge = `<span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; margin-left: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer;" onclick="toggleChequeEncaisse('${t.id}', event)" title="Chèque : Cliquer pour basculer l'état d'encaissement">💳 Chèque${numStr} • <i data-lucide="${iconName}" style="width: 11px; height: 11px; vertical-align: middle; margin-right: 2px;"></i> ${statusText}</span>`;
         }
 
+        let moyenInfoBadge = "";
+        const info = t.moyen_payement_info || t.num_recu || "";
+        if (info) {
+            moyenInfoBadge = `<span class="badge" style="background: rgba(100, 116, 139, 0.12); color: var(--text-muted); border: 1px solid rgba(100, 116, 139, 0.25); margin-left: 6px; font-size: 0.75rem; font-weight: 500;" title="Info paiement : ${info.replace(/"/g, '&quot;')}"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 2px;"></i> ${info}</span>`;
+        }
+
         let reserveBadge = "";
         if (t.moyen_payement === "Réserve" && !targetManifId) {
             reserveBadge = `<span class="badge" style="background: rgba(99, 102, 241, 0.15); color: var(--primary); border: 1px solid rgba(99, 102, 241, 0.3); margin-left: 6px; font-size: 0.75rem; font-weight: 600;">📦 Réserve (Déduit)</span>`;
@@ -2220,7 +2338,7 @@ function renderGeneralExpensesList() {
             <tr>
                 <td>${dateStr}</td>
                 <td>${catLabel}</td>
-                <td style="font-weight: 500;">${cleanDesc}${manifBadge}${eqBadge}${chequeBadge}${reserveBadge}</td>
+                <td style="font-weight: 500;">${cleanDesc}${manifBadge}${eqBadge}${chequeBadge}${moyenInfoBadge}${reserveBadge}</td>
                 <td style="font-weight: 600; text-align: right; ${amountStyle}">${amountStr}</td>
                 <td>
                     <span class="badge ${payeBadgeClass}" style="cursor: pointer;" onclick="toggleTransactionPaid('${t.id}')" title="Changer statut de paiement">
@@ -2335,11 +2453,17 @@ function renderGeneralReceiptsList() {
             chequeBadge = `<span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; margin-left: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer;" onclick="toggleChequeEncaisse('${t.id}', event)" title="Chèque : Cliquer pour basculer l'état d'encaissement">💳 Chèque${numStr} • <i data-lucide="${iconName}" style="width: 11px; height: 11px; vertical-align: middle; margin-right: 2px;"></i> ${statusText}</span>`;
         }
 
+        let moyenInfoBadge = "";
+        const info = t.moyen_payement_info || t.num_recu || "";
+        if (info) {
+            moyenInfoBadge = `<span class="badge" style="background: rgba(100, 116, 139, 0.12); color: var(--text-muted); border: 1px solid rgba(100, 116, 139, 0.25); margin-left: 6px; font-size: 0.75rem; font-weight: 500;" title="Info paiement : ${info.replace(/"/g, '&quot;')}"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 2px;"></i> ${info}</span>`;
+        }
+
         listBody.innerHTML += `
             <tr>
                 <td>${dateStr}</td>
                 <td>${catLabel}</td>
-                <td style="font-weight: 500;">${t.description}${manifBadge}${eqBadge}${chequeBadge}</td>
+                <td style="font-weight: 500;">${t.description}${manifBadge}${eqBadge}${chequeBadge}${moyenInfoBadge}</td>
                 <td style="font-weight: 600; text-align: right; color: var(--secondary);">${Number(t.montant).toFixed(2)} €</td>
                 <td>
                     <span class="badge ${payeBadgeClass}" style="cursor: pointer;" onclick="toggleTransactionPaid('${t.id}')" title="Changer statut de paiement">
@@ -2407,6 +2531,7 @@ function saveTransaction(e) {
 
     const num_cheque = document.getElementById("transaction-num-cheque") ? document.getElementById("transaction-num-cheque").value.trim() : "";
     const cheque_encaisse = document.getElementById("transaction-cheque-encaisse") ? document.getElementById("transaction-cheque-encaisse").checked : false;
+    const moyen_payement_info = document.getElementById("transaction-moyen-info") ? document.getElementById("transaction-moyen-info").value.trim() : "";
 
     // Si dépense imputée à une manifestation, comptabilisée en négatif (déduction des dépenses générales)
     if (type_flux === "Dépense" && manifestation_id) {
@@ -2421,13 +2546,16 @@ function saveTransaction(e) {
         type_flux, date_transaction, categorie_id, moyen_payement,
         prix, quantite, montant, paye, description,
         adherent_id, manifestation_id, investissement_id, produit_id, equipement_id,
-        num_cheque, cheque_encaisse
+        num_cheque, cheque_encaisse,
+        moyen_payement_info, num_recu: moyen_payement_info
     };
 
     const syncLinkedFeteExpense = (txId) => {
         if (type_flux === "Dépense" && manifestation_id) {
             const existingExp = (STATE.feteRuraleExpenses || []).find(x => x.transaction_id === txId || x.reserve_transaction_id === txId);
             const expId = existingExp ? existingExp.id : ("exp-" + txId);
+            const rawComment = existingExp ? (existingExp.commentaire || "") : "";
+            const cleanComment = unpackCommentAndPaymentInfo(rawComment).comment;
             const expObj = {
                 id: expId,
                 description: description,
@@ -2437,7 +2565,8 @@ function saveTransaction(e) {
                 moyen_payement: (moyen_payement === "Réserve" ? "Réserve" : (existingExp ? (existingExp.moyen_payement || "Réserve") : "Réserve")),
                 paye_a: existingExp ? (existingExp.paye_a || "Comptabilité générale") : "Comptabilité générale",
                 categorie: categorie_id,
-                commentaire: existingExp ? (existingExp.commentaire || "") : "",
+                commentaire: packCommentWithPaymentInfo(cleanComment, moyen_payement_info),
+                moyen_payement_info: moyen_payement_info,
                 scan: existingExp ? (existingExp.scan || "") : "",
                 manifestation_id: manifestation_id,
                 equipement_id: equipement_id,
@@ -2537,6 +2666,9 @@ function editTransaction(id) {
     }
     if (document.getElementById("transaction-cheque-encaisse")) {
         document.getElementById("transaction-cheque-encaisse").checked = !!t.cheque_encaisse;
+    }
+    if (document.getElementById("transaction-moyen-info")) {
+        document.getElementById("transaction-moyen-info").value = t.moyen_payement_info || t.num_recu || "";
     }
     toggleChequeFields('transaction');
 
@@ -4955,6 +5087,9 @@ function openNewTransactionModal(fixedType = "Dépense") {
     document.getElementById("transaction-prix").value = "";
     document.getElementById("transaction-montant").value = "";
     document.getElementById("transaction-paye").checked = true;
+    if (document.getElementById("transaction-moyen-info")) {
+        document.getElementById("transaction-moyen-info").value = "";
+    }
     
     setTransactionFluxDisplay(flux);
     updateTransactionCategoriesDropdown();
@@ -5197,7 +5332,11 @@ function syncFeteFinancialToTransactions(txId, txData, callback) {
             adherent_id: "",
             manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : "",
             investissement_id: "",
-            produit_id: ""
+            produit_id: "",
+            num_cheque: txData.num_cheque || "",
+            cheque_encaisse: txData.cheque_encaisse || false,
+            moyen_payement_info: txData.moyen_payement_info || "",
+            num_recu: txData.moyen_payement_info || ""
         };
 
         if (isCloudDb()) {
@@ -5228,7 +5367,11 @@ function syncFeteFinancialToTransactions(txId, txData, callback) {
                             paye: txData.paye !== undefined ? txData.paye : true,
                             moyen_payement: txData.moyen_payement || "Espèces",
                             categorie_id: txData.categorie_id,
-                            manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : (existing.manifestation_id || "man-fete-rurale")
+                            manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : (existing.manifestation_id || "man-fete-rurale"),
+                            num_cheque: txData.num_cheque !== undefined ? txData.num_cheque : (existing.num_cheque || ""),
+                            cheque_encaisse: txData.cheque_encaisse !== undefined ? txData.cheque_encaisse : (existing.cheque_encaisse || false),
+                            moyen_payement_info: txData.moyen_payement_info !== undefined ? txData.moyen_payement_info : (existing.moyen_payement_info || ""),
+                            num_recu: txData.moyen_payement_info !== undefined ? txData.moyen_payement_info : (existing.num_recu || "")
                         };
                         db.collection("transactions").doc(txId).set(updatedTx)
                             .then(() => {
@@ -5253,7 +5396,11 @@ function syncFeteFinancialToTransactions(txId, txData, callback) {
                     paye: txData.paye !== undefined ? txData.paye : true,
                     moyen_payement: txData.moyen_payement || "Espèces",
                     categorie_id: txData.categorie_id,
-                    manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : (STATE.transactions[idx].manifestation_id || "")
+                    manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : (STATE.transactions[idx].manifestation_id || ""),
+                    num_cheque: txData.num_cheque !== undefined ? txData.num_cheque : (STATE.transactions[idx].num_cheque || ""),
+                    cheque_encaisse: txData.cheque_encaisse !== undefined ? txData.cheque_encaisse : (STATE.transactions[idx].cheque_encaisse || false),
+                    moyen_payement_info: txData.moyen_payement_info !== undefined ? txData.moyen_payement_info : (STATE.transactions[idx].moyen_payement_info || ""),
+                    num_recu: txData.moyen_payement_info !== undefined ? txData.moyen_payement_info : (STATE.transactions[idx].num_recu || "")
                 };
                 saveState();
                 if (callback) callback(txId);
@@ -5420,6 +5567,12 @@ function openFeteReceiptModalForStand(standId) {
     document.getElementById("fete-receipt-stand-id").value = standId;
     document.getElementById("fete-receipt-stand-nom").value = stand.nom;
     document.getElementById("fete-receipt-date").value = new Date().toISOString().split('T')[0];
+    if (document.getElementById("fete-receipt-moyen")) {
+        document.getElementById("fete-receipt-moyen").value = "Espèces";
+    }
+    if (document.getElementById("fete-receipt-moyen-info")) {
+        document.getElementById("fete-receipt-moyen-info").value = "";
+    }
     
     openModal("modal-fete-receipt");
 }
@@ -5435,6 +5588,12 @@ function editFeteReceipt(id) {
     document.getElementById("fete-receipt-stand-nom").value = stand.nom;
     document.getElementById("fete-receipt-date").value = rec.date;
     document.getElementById("fete-receipt-montant").value = rec.montant;
+    if (document.getElementById("fete-receipt-moyen")) {
+        document.getElementById("fete-receipt-moyen").value = rec.moyen_payement || "Espèces";
+    }
+    if (document.getElementById("fete-receipt-moyen-info")) {
+        document.getElementById("fete-receipt-moyen-info").value = rec.moyen_payement_info || "";
+    }
     document.getElementById("fete-receipt-comment").value = rec.comment || "";
     
     openModal("modal-fete-receipt");
@@ -5450,7 +5609,10 @@ function saveFeteReceipt(e) {
     const standId = document.getElementById("fete-receipt-stand-id").value;
     const date = document.getElementById("fete-receipt-date").value || formatDate(new Date());
     const montant = Number(document.getElementById("fete-receipt-montant").value) || 0;
-    const comment = document.getElementById("fete-receipt-comment").value.trim();
+    const cleanComment = document.getElementById("fete-receipt-comment").value.trim();
+    const moyen = document.getElementById("fete-receipt-moyen") ? document.getElementById("fete-receipt-moyen").value : "Espèces";
+    const moyenInfo = document.getElementById("fete-receipt-moyen-info") ? document.getElementById("fete-receipt-moyen-info").value.trim() : "";
+    const packedComment = packReceiptComment(cleanComment, moyen, moyenInfo);
     
     const rec = STATE.feteRuraleReceipts.find(r => r.id === id);
     const existingTxId = rec ? rec.transaction_id : "";
@@ -5461,7 +5623,9 @@ function saveFeteReceipt(e) {
             stand_id: standId,
             date,
             montant,
-            comment,
+            comment: packedComment,
+            moyen_payement: moyen,
+            moyen_payement_info: moyenInfo,
             transaction_id: "",
             manifestation_id: activeManifestationId
         };
@@ -5517,6 +5681,9 @@ function openFeteExpenseModal() {
     if (document.getElementById("fete-expense-cheque-encaisse")) {
         document.getElementById("fete-expense-cheque-encaisse").checked = false;
     }
+    if (document.getElementById("fete-expense-moyen-info")) {
+        document.getElementById("fete-expense-moyen-info").value = "";
+    }
     toggleChequeFields('fete-expense');
     
     const m = STATE.manifestations.find(item => item.id === activeManifestationId);
@@ -5567,6 +5734,9 @@ function editFeteExpense(id) {
     if (document.getElementById("fete-expense-cheque-encaisse")) {
         document.getElementById("fete-expense-cheque-encaisse").checked = !!exp.cheque_encaisse;
     }
+    if (document.getElementById("fete-expense-moyen-info")) {
+        document.getElementById("fete-expense-moyen-info").value = exp.moyen_payement_info || "";
+    }
     toggleChequeFields('fete-expense');
 
     document.getElementById("fete-expense-modal-title").innerText = "Modifier la Dépense";
@@ -5588,11 +5758,13 @@ function saveFeteExpense(e) {
     const moyen = document.getElementById("fete-expense-moyen").value || "Espèces";
     const payea = document.getElementById("fete-expense-payea").value.trim() || "";
     const paye = document.getElementById("fete-expense-paye").checked;
-    const comment = document.getElementById("fete-expense-comment").value.trim();
+    const cleanComment = document.getElementById("fete-expense-comment").value.trim();
     const scan = document.getElementById("fete-expense-scan-data").value;
     const equipement_id = document.getElementById("fete-expense-equipement") ? document.getElementById("fete-expense-equipement").value : "";
     const num_cheque = document.getElementById("fete-expense-num-cheque") ? document.getElementById("fete-expense-num-cheque").value.trim() : "";
     const cheque_encaisse = document.getElementById("fete-expense-cheque-encaisse") ? document.getElementById("fete-expense-cheque-encaisse").checked : false;
+    const moyenInfo = document.getElementById("fete-expense-moyen-info") ? document.getElementById("fete-expense-moyen-info").value.trim() : "";
+    const packedComment = packCommentWithPaymentInfo(cleanComment, moyenInfo);
     
     const exp = STATE.feteRuraleExpenses.find(x => x.id === id);
     const existingTxId = exp ? (exp.reserve_transaction_id || exp.transaction_id || "") : "";
@@ -5616,7 +5788,10 @@ function saveFeteExpense(e) {
             moyen_payement: 'Réserve',
             categorie_id: feteCat,
             manifestation_id: activeManifestationId,
-            equipement_id: equipement_id
+            equipement_id: equipement_id,
+            moyen_payement_info: moyenInfo,
+            num_cheque: num_cheque,
+            cheque_encaisse: cheque_encaisse
         };
 
         syncFeteFinancialToTransactions(existingTxId, reserveTxData, (newTxId) => {
@@ -5629,7 +5804,8 @@ function saveFeteExpense(e) {
                 moyen_payement: moyen,
                 paye_a: payea,
                 categorie: feteCat,
-                commentaire: comment,
+                commentaire: packedComment,
+                moyen_payement_info: moyenInfo,
                 scan,
                 transaction_id: newTxId,
                 reserve_transaction_id: newTxId,
@@ -5659,7 +5835,8 @@ function saveFeteExpense(e) {
                 moyen_payement: moyen,
                 paye_a: payea,
                 categorie: feteCat,
-                commentaire: comment,
+                commentaire: packedComment,
+                moyen_payement_info: moyenInfo,
                 scan,
                 transaction_id: "",
                 reserve_transaction_id: "",
@@ -5723,6 +5900,9 @@ function openFetePartnerModal() {
     document.getElementById("form-fete-partner").reset();
     document.getElementById("fete-partner-id").value = "";
     document.getElementById("fete-partner-logo-data").value = "";
+    if (document.getElementById("fete-partner-moyen-info")) {
+        document.getElementById("fete-partner-moyen-info").value = "";
+    }
     const m = STATE.manifestations.find(item => item.id === activeManifestationId);
     const mName = m ? m.nom : "Manifestation";
     document.getElementById("fete-partner-modal-title").innerText = "Nouveau Partenaire - " + mName;
@@ -5742,6 +5922,9 @@ function editFetePartner(id) {
     document.getElementById("fete-partner-moyen").value = part.moyen_payement;
     document.getElementById("fete-partner-paye").checked = part.paye;
     document.getElementById("fete-partner-logo-data").value = part.logo || "";
+    if (document.getElementById("fete-partner-moyen-info")) {
+        document.getElementById("fete-partner-moyen-info").value = part.moyen_payement_info || "";
+    }
     document.getElementById("fete-partner-modal-title").innerText = "Modifier le Partenaire";
     
     openModal("modal-fete-partner");
@@ -5759,6 +5942,8 @@ function saveFetePartner(e) {
     const suivi = document.getElementById("fete-partner-suivi").value.trim();
     const montant = Number(document.getElementById("fete-partner-montant").value) || 0;
     const moyen = document.getElementById("fete-partner-moyen").value || "Virement";
+    const moyenInfo = document.getElementById("fete-partner-moyen-info") ? document.getElementById("fete-partner-moyen-info").value.trim() : "";
+    const packedSuivi = packCommentWithPaymentInfo(suivi, moyenInfo);
     const paye = document.getElementById("fete-partner-paye").checked;
     const logo = document.getElementById("fete-partner-logo-data").value;
     
@@ -5770,9 +5955,10 @@ function saveFetePartner(e) {
             id,
             entreprise,
             contact,
-            suivi_par: suivi,
+            suivi_par: packedSuivi,
             paye,
             moyen_payement: moyen,
+            moyen_payement_info: moyenInfo,
             montant_sponsoring: montant,
             logo,
             transaction_id: "",
@@ -6269,12 +6455,14 @@ function renderFeteRurale() {
     receiptsTable.innerHTML = "";
     
     if (receipts.length === 0) {
-        receiptsTable.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune récupération de caisse enregistrée</td></tr>`;
+        receiptsTable.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune récupération de caisse enregistrée</td></tr>`;
     } else {
         const sortedRecs = [...receipts].sort((a, b) => new Date(b.date) - new Date(a.date));
         sortedRecs.forEach(r => {
             const stand = STATE.feteRuraleStands.find(s => s.id === r.stand_id);
             const standName = stand ? stand.nom : "Stand inconnu";
+            const rMoyen = r.moyen_payement || "Espèces";
+            const rMoyenInfo = r.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${r.moyen_payement_info}</small>` : "";
             const receiptActions = canWriteFete ? `
                         <div style="display: flex; gap: 8px;">
                             <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteReceipt('${r.id}')" title="Modifier">
@@ -6289,6 +6477,7 @@ function renderFeteRurale() {
                     <td>${formatDateFrench(new Date(r.date))}</td>
                     <td style="font-weight: 500;">${standName}</td>
                     <td style="color: var(--secondary); font-weight: 600;">${Number(r.montant).toFixed(2)} €</td>
+                    <td>${rMoyen}${rMoyenInfo}</td>
                     <td>${r.comment || '<span style="color: var(--text-muted);">--</span>'}</td>
                     <td>
                         ${receiptActions}
@@ -6369,6 +6558,7 @@ function renderFeteRurale() {
 
             const cleanDesc = (e.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
             const expAmount = Math.abs(Number(e.montant) || 0).toFixed(2);
+            const expMoyenInfo = e.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${e.moyen_payement_info}</small>` : "";
 
             expensesTable.innerHTML += `
                 <tr>
@@ -6377,7 +6567,7 @@ function renderFeteRurale() {
                     <td>${catLabel}</td>
                     <td>${e.paye_a || '--'}</td>
                     <td style="color: var(--danger); font-weight: 600;">${expAmount} €</td>
-                    <td>${e.moyen_payement}${chequeBadge}</td>
+                    <td>${e.moyen_payement}${chequeBadge}${expMoyenInfo}</td>
                     <td>${paidBadge}</td>
                     <td>${scanBtn}</td>
                     <td>
@@ -6432,7 +6622,7 @@ function renderFeteRurale() {
                         </div>
                         <div class="partner-detail-row">
                             <span class="lbl">Moyen :</span>
-                            <span class="val">${p.moyen_payement}</span>
+                            <span class="val">${p.moyen_payement}${p.moyen_payement_info ? ` (${p.moyen_payement_info})` : ''}</span>
                         </div>
                         <div style="text-align: center; margin-top: 8px;">
                             ${paidBadge}
@@ -8124,6 +8314,7 @@ function exportFullDatabaseToExcel() {
     const headersCompta = [
         "Date (AAAA-MM-JJ)", "Exercice", "Catégorie", "Description / Objet",
         "Montant (€)", "Quantité", "Prix Unitaire (€)", "Moyen de Paiement",
+        "Détails / Infos Paiement",
         "Statut (Payé/En attente)", "N° de Chèque", "Chèque Encaissé (Oui/Non)", "Date d'Encaissement",
         "Adhérent Lié", "Manifestation Liée", "Investissement Lié", "Équipement Partagé Lié",
         "N° Facture / Reçu", "Client Facture", "ID Transaction"
@@ -8151,6 +8342,7 @@ function exportFullDatabaseToExcel() {
             Number(t.quantite || 1),
             toNum(t.prix || t.prix_unitaire || t.montant),
             t.moyen_payement || "Chèque",
+            t.moyen_payement_info || t.num_recu || "",
             t.paye ? "Payé" : "En attente",
             t.num_cheque || "",
             t.cheque_encaisse ? "Oui" : "Non",
@@ -8178,7 +8370,7 @@ function exportFullDatabaseToExcel() {
     // -------------------------------------------------------------
     const headersManifDep = [
         "Manifestation", "Date (AAAA-MM-JJ)", "Description / Objet", "Montant (€)",
-        "Catégorie", "Bénéficiaire / Payé à", "Moyen de Paiement", "Statut (Payé/En attente)",
+        "Catégorie", "Bénéficiaire / Payé à", "Moyen de Paiement", "Détails / Infos Paiement", "Statut (Payé/En attente)",
         "Commentaire", "N° Transaction Compta Liée", "ID Dépense Manif"
     ];
     const manifExpenses = (STATE.feteRuraleExpenses || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -8193,6 +8385,7 @@ function exportFullDatabaseToExcel() {
             e.categorie || "",
             e.paye_a || "",
             e.moyen_payement || "Espèces",
+            e.moyen_payement_info || "",
             e.paye ? "Payé" : "En attente",
             e.commentaire || "",
             e.transaction_id || "",
@@ -8206,6 +8399,7 @@ function exportFullDatabaseToExcel() {
     // -------------------------------------------------------------
     const headersManifRec = [
         "Manifestation", "Stand", "Date (AAAA-MM-JJ)", "Montant Relevé (€)",
+        "Moyen de Paiement", "Détails / Infos Paiement",
         "Commentaire / Détail", "N° Transaction Compta Liée", "ID Relève"
     ];
     const manifReceipts = (STATE.feteRuraleReceipts || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -8219,6 +8413,8 @@ function exportFullDatabaseToExcel() {
             standNom,
             r.date || "",
             toNum(r.montant),
+            r.moyen_payement || "Espèces",
+            r.moyen_payement_info || "",
             r.comment || "",
             r.transaction_id || "",
             r.id || ""
@@ -8250,7 +8446,7 @@ function exportFullDatabaseToExcel() {
     // -------------------------------------------------------------
     const headersManifPartners = [
         "Manifestation", "Entreprise / Partenaire", "Nom du Contact", "Suivi Par (Responsable)",
-        "Montant Sponsoring (€)", "Moyen de Paiement", "Statut (Payé/En attente)",
+        "Montant Sponsoring (€)", "Moyen de Paiement", "Détails / Infos Paiement", "Statut (Payé/En attente)",
         "N° Transaction Compta Liée", "ID Partenaire"
     ];
     const manifPartners = (STATE.feteRuralePartners || []);
@@ -8264,6 +8460,7 @@ function exportFullDatabaseToExcel() {
             p.suivi_par || "",
             toNum(p.montant_sponsoring),
             p.moyen_payement || "Chèque",
+            p.moyen_payement_info || "",
             p.paye ? "Payé" : "En attente",
             p.transaction_id || "",
             p.id || ""
@@ -8680,6 +8877,7 @@ function parseAndImportExcelFile(file) {
                     const catIdx = findColIndex(headers, ["catégorie", "categorie"], 4);
                     const payeAIdx = findColIndex(headers, ["bénéficiaire", "payé", "fournisseur"], 5);
                     const moyenIdx = findColIndex(headers, ["moyen", "paiement", "mode"], 6);
+                    const moyenInfoIdx = findColIndex(headers, ["détails / infos paiement", "infos paiement", "détail paiement", "info paiement"], -1);
                     const statusIdx = findColIndex(headers, ["statut", "état", "etat"], 7);
                     const commIdx = findColIndex(headers, ["commentaire", "détail", "detail"], 8);
                     const txIdIdx = findColIndex(headers, ["transaction", "liée", "compta"], 9);
@@ -8704,6 +8902,9 @@ function parseAndImportExcelFile(file) {
                             exp.manifestation_id === manId && exp.date === dateStr && Math.abs(Number(exp.montant) - mont) < 0.01 && (exp.description || "").trim().toLowerCase() === desc.toLowerCase()
                         );
                         if (!isDup) {
+                            const moyenInfo = moyenInfoIdx !== -1 ? String(r[moyenInfoIdx] || "").trim() : "";
+                            const rawComm = String(r[commIdx] || "").trim();
+                            const packedComm = packCommentWithPaymentInfo(rawComm, moyenInfo);
                             const newExp = {
                                 id: "exp-" + Date.now() + Math.random().toString(36).substr(2, 4),
                                 manifestation_id: manId,
@@ -8713,8 +8914,9 @@ function parseAndImportExcelFile(file) {
                                 categorie: String(r[catIdx] || "").trim(),
                                 paye_a: String(r[payeAIdx] || "").trim(),
                                 moyen_payement: String(r[moyenIdx] || "Espèces").trim(),
+                                moyen_payement_info: moyenInfo,
                                 paye: !String(r[statusIdx] || "Payé").toLowerCase().includes("attente"),
-                                commentaire: String(r[commIdx] || "").trim(),
+                                commentaire: packedComm,
                                 transaction_id: txIdIdx !== -1 ? String(r[txIdIdx] || "").trim() : ""
                             };
                             STATE.feteRuraleExpenses.push(newExp);
@@ -8731,6 +8933,8 @@ function parseAndImportExcelFile(file) {
                     const standIdx = findColIndex(headers, ["stand", "poste", "caisse"], 1);
                     const dateIdx = findColIndex(headers, ["date"], 2);
                     const montIdx = findColIndex(headers, ["montant", "recette", "total"], 3);
+                    const moyenIdx = findColIndex(headers, ["moyen", "paiement"], -1);
+                    const moyenInfoIdx = findColIndex(headers, ["détails / infos paiement", "infos paiement", "détail paiement", "info paiement"], -1);
                     const commIdx = findColIndex(headers, ["commentaire", "détail", "detail", "comment"], 4);
                     const txIdIdx = findColIndex(headers, ["transaction", "liée", "compta"], 5);
 
@@ -8772,13 +8976,19 @@ function parseAndImportExcelFile(file) {
                             rc.manifestation_id === manId && rc.stand_id === standId && rc.date === dateStr && Math.abs(Number(rc.montant) - mont) < 0.01
                         );
                         if (!isDup) {
+                            const rMoyen = moyenIdx !== -1 ? String(r[moyenIdx] || "Espèces").trim() : "Espèces";
+                            const rMoyenInfo = moyenInfoIdx !== -1 ? String(r[moyenInfoIdx] || "").trim() : "";
+                            const rawComm = String(r[commIdx] || "").trim();
+                            const packedComm = packReceiptComment(rawComm, rMoyen, rMoyenInfo);
                             const newRec = {
                                 id: "rec-" + Date.now() + Math.random().toString(36).substr(2, 4),
                                 manifestation_id: manId,
                                 stand_id: standId,
                                 date: dateStr,
                                 montant: mont,
-                                comment: String(r[commIdx] || "").trim(),
+                                comment: packedComm,
+                                moyen_payement: rMoyen,
+                                moyen_payement_info: rMoyenInfo,
                                 transaction_id: txIdIdx !== -1 ? String(r[txIdIdx] || "").trim() : ""
                             };
                             STATE.feteRuraleReceipts.push(newRec);
@@ -8837,6 +9047,7 @@ function parseAndImportExcelFile(file) {
                     const suiviIdx = findColIndex(headers, ["suivi", "responsable"], 3);
                     const montIdx = findColIndex(headers, ["montant", "sponsoring"], 4);
                     const moyenIdx = findColIndex(headers, ["moyen", "paiement"], 5);
+                    const moyenInfoIdx = findColIndex(headers, ["détails / infos paiement", "infos paiement", "détail paiement", "info paiement"], -1);
                     const statusIdx = findColIndex(headers, ["statut", "payé"], 6);
 
                     for (let i = 1; i < rows.length; i++) {
@@ -8856,12 +9067,16 @@ function parseAndImportExcelFile(file) {
                             p.manifestation_id === manId && (p.entreprise || "").toLowerCase() === ent.toLowerCase() && Math.abs(Number(p.montant_sponsoring) - mont) < 0.01
                         );
                         if (!isDup) {
+                            const moyenInfo = moyenInfoIdx !== -1 ? String(r[moyenInfoIdx] || "").trim() : "";
+                            const rawSuivi = String(r[suiviIdx] || "").trim();
+                            const packedSuivi = packCommentWithPaymentInfo(rawSuivi, moyenInfo);
                             const newPart = {
                                 id: "part-" + Date.now() + Math.random().toString(36).substr(2, 4),
                                 manifestation_id: manId,
                                 entreprise: ent,
                                 contact: String(r[contIdx] || "").trim(),
-                                suivi_par: String(r[suiviIdx] || "").trim(),
+                                suivi_par: packedSuivi,
+                                moyen_payement_info: moyenInfo,
                                 montant_sponsoring: mont,
                                 moyen_payement: String(r[moyenIdx] || "Chèque").trim(),
                                 paye: !String(r[statusIdx] || "Payé").toLowerCase().includes("attente")
@@ -8889,6 +9104,7 @@ function parseAndImportExcelFile(file) {
                     const qtyIdx = findColIndex(headers, ["quantité", "quantite", "qte"], typeIdx === -1 ? 4 : 5);
                     const priceIdx = findColIndex(headers, ["unitaire", "prix u"], typeIdx === -1 ? 5 : 6);
                     const moyenIdx = findColIndex(headers, ["moyen", "paiement", "règlement", "mode"], typeIdx === -1 ? 6 : 7);
+                    const moyenInfoIdx = findColIndex(headers, ["détails / infos paiement", "infos paiement", "détail paiement", "info paiement"], -1);
                     const statusIdx = findColIndex(headers, ["statut", "état", "etat", "payé"], typeIdx === -1 ? 7 : 8);
                     const chequeNumIdx = findColIndex(headers, ["n°", "num", "numéro"], typeIdx === -1 ? 8 : 9);
                     const chequeEncIdx = findColIndex(headers, ["encaissé", "encaisse", "débité", "debit"], typeIdx === -1 ? 9 : 10);
@@ -8950,6 +9166,7 @@ function parseAndImportExcelFile(file) {
                             continue;
                         }
                         const moyenPay = String(r[moyenIdx] || "Chèque").trim();
+                        const moyenInfo = moyenInfoIdx !== -1 ? String(r[moyenInfoIdx] || "").trim() : "";
                         const statusStr = String(r[statusIdx] || "Payé").trim();
                         const numCheque = chequeNumIdx !== -1 ? String(r[chequeNumIdx] || "").trim() : "";
                         const chequeEnc = chequeEncIdx !== -1 ? parseExcelBoolValue(r[chequeEncIdx]) : false;
@@ -9013,6 +9230,8 @@ function parseAndImportExcelFile(file) {
                             quantite: qty,
                             prix: priceUnit,
                             moyen_payement: moyenPay,
+                            moyen_payement_info: moyenInfo,
+                            num_recu: moyenInfo,
                             paye: !statusStr.toLowerCase().includes("attente"),
                             num_cheque: numCheque,
                             cheque_encaisse: chequeEnc,

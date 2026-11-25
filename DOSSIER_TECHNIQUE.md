@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.13`** (datée du *25 novembre 2026*).
+- **Version actuelle** : **`v8.14`** (datée du *25 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -172,6 +172,13 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   17. `Boîte à Idées` : Demandes d'évolutions et statuts.
   18. `Paramètres` : Coordonnées complètes de l'association (émetteur factures, SIRET, IBAN/BIC, cotisation standard, configuration logo et système).
 - Ajustement automatique des largeurs de colonnes (`autoFitExcelColumns`) sur tous les onglets pour une lisibilité optimale dans Microsoft Excel, Google Sheets et LibreOffice Calc. Boutons d'export direct accessibles depuis les Paramètres, la Comptabilité, le Bilan Annuel et les Manifestations.
+
+### F. Informations Détaillées de Moyen de Paiement (depuis v8.14)
+- Ajout d'un champ optionnel `moyen_payement_info` / `num_recu` permettant de saisir les détails et références de paiement (référence virement, établissement bancaire émetteur, reçu ou numéro de terminal CB, observations d'encaissement...) :
+  - **Comptabilité Générale** : disponible lors de la saisie/édition de toute dépense ou recette, avec affichage sous forme de badge discret dans la liste des écritures.
+  - **Manifestations** : disponible pour les dépenses d'événement, les relèves de caisse des stands (avec sélection explicite du mode de paiement : Espèces, Carte Bancaire, Chèque, Virement) et les fiches partenaires/sponsors.
+  - **Synchronisation & Rétrocompatibilité Cloud** : encodage transparent préservant 100% de la structure de base PostgreSQL/Supabase.
+  - **Exportation & Importation Excel (.xlsx)** : colonne dédiée "Détails / Infos Paiement" intégrée dans les onglets Dépenses, Recettes, Manif - Dépenses, Manif - Recettes et Manif - Sponsors.
 
 ---
 
