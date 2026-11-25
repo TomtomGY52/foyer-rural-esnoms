@@ -16,19 +16,19 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.14">
+    <link rel="stylesheet" href="index.css?v=8.15">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo.png?v=8.14">
-    <link rel="shortcut icon" type="image/png" href="logo.png?v=8.14">
-    <link rel="manifest" href="manifest.json?v=8.14">
-    <link rel="apple-touch-icon" href="logo.png?v=8.14">
+    <link rel="icon" type="image/png" href="logo.png?v=8.15">
+    <link rel="shortcut icon" type="image/png" href="logo.png?v=8.15">
+    <link rel="manifest" href="manifest.json?v=8.15">
+    <link rel="apple-touch-icon" href="logo.png?v=8.15">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.14')
+                navigator.serviceWorker.register('sw.js?v=8.15')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update(); // Force immediate update check on load
@@ -52,7 +52,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.14"></script>
+    <script src="lucide.min.js?v=8.15"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -61,7 +61,7 @@
     <div id="login-screen" style="display: none;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo.png?v=8.14" alt="Logo" class="login-logo" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo.png?v=8.15" alt="Logo" class="login-logo" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -91,7 +91,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo.png?v=8.14" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo.png?v=8.15" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -104,7 +104,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo.png?v=8.14" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo.png?v=8.15" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -1025,13 +1025,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.14
+                            v8.15
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 25 novembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                💳 <strong>Informations Moyen de Paiement (v8.14)</strong> : Ajout d'un champ optionnel permettant de renseigner les détails et références de paiement (référence virement, banque émettrice, reçu/terminal CB, observations de caisse...) pour toute nouvelle transaction en recette ou dépense, ainsi que pour les manifestations (dépenses d'événement, relèves des stands avec choix du moyen de paiement, et sponsors/partenaires). Affichage immédiat dans les tableaux et fiches, synchronisation cloud temps réel et intégration complète dans l'export/import Excel (.xlsx).
+                                🏦 <strong>Rapprochement Bancaire Automatique & Rapport d'Écarts (v8.15)</strong> : Nouveau module intelligent dans les Paramètres permettant d'importer directement une extraction CSV de relevé bancaire (Crédit Agricole, Banque Populaire, ou toute banque française). Le système détecte l'encodage et les colonnes, fait correspondre automatiquement les écritures comptables avec les lignes du relevé, permet de pointer les chèques et règlements en 1 clic (ou en lot), isole les opérations bancaires non saisies avec pré-remplissage immédiat pour ajout rapide, détecte les écritures comptables non débitées, et génère un rapport complet d'anomalies téléchargeable.
                             </p>
                         </div>
                     </div>
@@ -1158,6 +1158,190 @@
                             <button type="button" class="btn btn-danger" onclick="resetDatabaseForTesting('total')" style="font-size: 0.85rem; padding: 8px 14px; font-weight: 700; background: #991b1b; border-color: #7f1d1d;" title="Remise à Zéro TOTALE : efface toutes les transactions, manifestations, adhérents et notes">
                                 <i data-lucide="alert-triangle"></i> 🔥 RAZ TOTALE de la Base
                             </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bank CSV Reconciliation Panel -->
+                <div class="glass-panel" style="margin-top: 24px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 14px;">
+                        <div style="display: flex; align-items: center; gap: 14px;">
+                            <div style="background: rgba(59, 130, 246, 0.15); color: #3b82f6; padding: 12px; border-radius: 10px; display: inline-flex;">
+                                <i data-lucide="landmark" style="width: 28px; height: 28px;"></i>
+                            </div>
+                            <div>
+                                <h2 style="margin: 0; font-size: 1.25rem; color: var(--text-main);">Rapprochement Bancaire Automatique (Relevé CSV)</h2>
+                                <p style="color: var(--text-muted); margin: 2px 0 0 0; font-size: 0.88rem;">
+                                    Importez l'extraction de vos comptes bancaires (.csv) pour rapprocher vos écritures, pointer vos chèques et obtenir un rapport d'anomalies immédiat.
+                                </p>
+                            </div>
+                        </div>
+                        <div id="bank-reconcile-top-actions" style="display: none; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-secondary" onclick="exportBankReconciliationReport()" style="font-size: 0.85rem; padding: 7px 12px;">
+                                <i data-lucide="file-text"></i> Exporter Rapport (.txt)
+                            </button>
+                            <button type="button" class="btn btn-danger" onclick="resetBankReconciliation()" style="font-size: 0.85rem; padding: 7px 12px; background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3);">
+                                <i data-lucide="rotate-ccw"></i> Nouveau Relevé
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Drop Zone -->
+                    <div id="bank-drop-zone-container">
+                        <div class="drop-zone" id="bank-csv-drop-zone" onclick="document.getElementById('bank-csv-file-input').click()" ondragover="handleBankCsvDragOver(event)" ondragleave="handleBankCsvDragLeave(event)" ondrop="handleBankCsvDrop(event)" style="border: 2px dashed #3b82f6; padding: 26px 16px; border-radius: var(--border-radius); text-align: center; background: rgba(59, 130, 246, 0.04); cursor: pointer; transition: all 0.2s;">
+                            <i data-lucide="upload-cloud" style="width: 40px; height: 40px; color: #3b82f6; margin-bottom: 8px;"></i>
+                            <div style="font-weight: 700; font-size: 1rem; color: var(--text-main); margin-bottom: 4px;">Déposez votre extraction bancaire CSV ici</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">ou cliquez pour choisir le fichier (.csv)</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); background: rgba(255,255,255,0.05); display: inline-block; padding: 4px 10px; border-radius: 6px;">
+                                Compatible Crédit Agricole, Banque Populaire, etc. (Détection auto des colonnes, séparateurs et encodage)
+                            </div>
+                            <input type="file" id="bank-csv-file-input" style="display: none;" accept=".csv, text/csv, text/plain" onchange="handleBankCsvFileInput(event)">
+                        </div>
+                    </div>
+
+                    <!-- Reconciliation Output Container (Hidden by default) -->
+                    <div id="bank-reconcile-output" style="display: none; margin-top: 20px;">
+                        <!-- KPI Cards -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px;">
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; text-align: center;">
+                                <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Opérations Relevé</div>
+                                <div id="kpi-bank-total-ops" style="font-size: 1.4rem; font-weight: 800; color: var(--text-main); margin-top: 4px;">0</div>
+                                <div id="kpi-bank-period" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">--</div>
+                            </div>
+                            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 14px; text-align: center;">
+                                <div style="font-size: 0.75rem; text-transform: uppercase; color: #10b981; font-weight: 700;">✅ Rapprochées</div>
+                                <div id="kpi-bank-matched" style="font-size: 1.4rem; font-weight: 800; color: #10b981; margin-top: 4px;">0</div>
+                                <div style="font-size: 0.75rem; color: #10b981; margin-top: 2px;">En conformité</div>
+                            </div>
+                            <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 14px; text-align: center;">
+                                <div style="font-size: 0.75rem; text-transform: uppercase; color: #f59e0b; font-weight: 700;">⚡ À Pointer / Chèques</div>
+                                <div id="kpi-bank-to-point" style="font-size: 1.4rem; font-weight: 800; color: #f59e0b; margin-top: 4px;">0</div>
+                                <div style="font-size: 0.75rem; color: #f59e0b; margin-top: 2px;">À valider</div>
+                            </div>
+                            <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 14px; text-align: center;">
+                                <div style="font-size: 0.75rem; text-transform: uppercase; color: #ef4444; font-weight: 700;">⚠️ Non Saisies en Compta</div>
+                                <div id="kpi-bank-missing" style="font-size: 1.4rem; font-weight: 800; color: #ef4444; margin-top: 4px;">0</div>
+                                <div style="font-size: 0.75rem; color: #ef4444; margin-top: 2px;">Absentes de la compta</div>
+                            </div>
+                            <div style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 8px; padding: 14px; text-align: center;">
+                                <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--primary); font-weight: 700;">⏳ Compta en Attente</div>
+                                <div id="kpi-bank-unmatched-compta" style="font-size: 1.4rem; font-weight: 800; color: var(--primary); margin-top: 4px;">0</div>
+                                <div style="font-size: 0.75rem; color: var(--primary); margin-top: 2px;">Non débitées en banque</div>
+                            </div>
+                        </div>
+
+                        <!-- Sub Tabs for Navigation -->
+                        <div style="display: flex; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 16px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-secondary bank-subtab-btn active" data-banktab="missing" onclick="switchBankSubTab('missing')" style="font-size: 0.85rem; padding: 6px 14px;">
+                                ⚠️ Non Saisies (<span id="tab-cnt-missing">0</span>)
+                            </button>
+                            <button type="button" class="btn btn-secondary bank-subtab-btn" data-banktab="topoint" onclick="switchBankSubTab('topoint')" style="font-size: 0.85rem; padding: 6px 14px;">
+                                ⚡ À Pointer (<span id="tab-cnt-topoint">0</span>)
+                            </button>
+                            <button type="button" class="btn btn-secondary bank-subtab-btn" data-banktab="unmatched" onclick="switchBankSubTab('unmatched')" style="font-size: 0.85rem; padding: 6px 14px;">
+                                ⏳ Compta en attente (<span id="tab-cnt-unmatched">0</span>)
+                            </button>
+                            <button type="button" class="btn btn-secondary bank-subtab-btn" data-banktab="matched" onclick="switchBankSubTab('matched')" style="font-size: 0.85rem; padding: 6px 14px;">
+                                ✅ Rapprochées (<span id="tab-cnt-matched">0</span>)
+                            </button>
+                        </div>
+
+                        <!-- Sub Tab Panes -->
+                        <!-- 1. Missing in Compta Pane -->
+                        <div id="bank-pane-missing" class="bank-subpane">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                                <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+                                    Ces opérations figurent sur votre relevé bancaire mais <strong>aucune écriture comptable correspondante</strong> n'a été trouvée. Cliquez sur <em>« + Ajouter »</em> pour les enregistrer instantanément en comptabilité (formulaire pré-rempli).
+                                </p>
+                            </div>
+                            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date Opération</th>
+                                            <th>Type</th>
+                                            <th>Libellé Bancaire</th>
+                                            <th>Montant</th>
+                                            <th style="width: 140px; text-align: center;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bank-table-missing"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 2. To Point Pane -->
+                        <div id="bank-pane-topoint" class="bank-subpane" style="display: none;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                                <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+                                    Ces opérations correspondent à des écritures comptables mais <strong>le chèque ou le règlement n'a pas encore été pointé comme encaissé/débité</strong>.
+                                </p>
+                                <button type="button" class="btn btn-success" id="btn-bank-point-all" onclick="pointAllPendingBankTransactions()" style="font-size: 0.85rem; padding: 6px 12px;">
+                                    <i data-lucide="check-check"></i> Tout Pointer en 1 Clic
+                                </button>
+                            </div>
+                            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date Relevé</th>
+                                            <th>Opération Relevé</th>
+                                            <th>Montant</th>
+                                            <th>Écriture Comptable Liée</th>
+                                            <th style="width: 150px; text-align: center;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bank-table-topoint"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 3. Compta Unmatched Pane -->
+                        <div id="bank-pane-unmatched" class="bank-subpane" style="display: none;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                                <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+                                    Écritures comptables datées de la période du relevé qui ne sont <strong>pas encore débitées ou créditées</strong> sur le compte bancaire (ex: chèques émis non encore encaissés par le bénéficiaire).
+                                </p>
+                            </div>
+                            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date Compta</th>
+                                            <th>Type</th>
+                                            <th>Description</th>
+                                            <th>Moyen</th>
+                                            <th>Montant</th>
+                                            <th>Statut</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bank-table-unmatched"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 4. Matched Pane -->
+                        <div id="bank-pane-matched" class="bank-subpane" style="display: none;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                                <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+                                    Opérations bancaires et écritures comptables correctement <strong>pointées et rapprochées</strong>.
+                                </p>
+                            </div>
+                            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date Banque</th>
+                                            <th>Libellé Banque</th>
+                                            <th>Montant</th>
+                                            <th>Écriture Compta</th>
+                                            <th>Date Compta</th>
+                                            <th>Statut</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bank-table-matched"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2334,6 +2518,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.14"></script>
+    <script src="app.js?v=8.15"></script>
 </body>
 </html>

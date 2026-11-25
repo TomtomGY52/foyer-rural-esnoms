@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.14";
+const APP_VERSION = "8.15";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -1237,6 +1237,11 @@ function refreshAllViews() {
     // Refresh Shared Equipments list
     renderSettingsEquipmentsList();
     
+    // Refresh bank reconciliation if active
+    if (typeof refreshBankReconciliationIfActive === 'function') {
+        refreshBankReconciliationIfActive();
+    }
+
     // Apply role-based permissions to UI
     applyPermissionsToUI();
 }
@@ -9583,4 +9588,812 @@ async function resetDatabaseForTesting(mode = 'transactions') {
     refreshAllViews();
 
     alert(successMessage);
+}
+
+// ============================================================================
+// --- 30. MODULE DE RAPPROCHEMENT BANCAIRE AUTOMATIQUE (RELEVÉ CSV) ---
+// ============================================================================
+
+let BANK_RECON_STATE = {
+    active: false,
+    fileName: "",
+    rawOperations: [],
+    minDate: null,
+    maxDate: null,
+    totalDebit: 0,
+    totalCredit: 0,
+    matched: [],         // { bankOp, tx, score, status: "OK" | "A_POINTER" }
+    missingInCompta: [], // bankOp with no compta match
+    unmatchedCompta: []  // compta tx in date range not found on statement
+};
+
+function handleBankCsvDragOver(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const zone = document.getElementById("bank-csv-drop-zone");
+    if (zone) zone.style.borderColor = "var(--success)";
+}
+
+function handleBankCsvDragLeave(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const zone = document.getElementById("bank-csv-drop-zone");
+    if (zone) zone.style.borderColor = "#3b82f6";
+}
+
+function handleBankCsvDrop(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const zone = document.getElementById("bank-csv-drop-zone");
+    if (zone) zone.style.borderColor = "#3b82f6";
+    const dt = e.dataTransfer;
+    if (dt && dt.files && dt.files.length > 0) {
+        processBankCsvFile(dt.files[0]);
+    }
+}
+
+function handleBankCsvFileInput(e) {
+    const file = e.target.files && e.target.files[0];
+    if (file) {
+        processBankCsvFile(file);
+    }
+    e.target.value = "";
+}
+
+async function processBankCsvFile(file) {
+    try {
+        const text = await readBankFileAsText(file);
+        const parsed = parseBankCsvContent(text);
+
+        if (!parsed.operations || parsed.operations.length === 0) {
+            alert("Aucune opération bancaire n'a pu être extraite du fichier CSV.\nVeuillez vérifier que le fichier contient bien des lignes d'opérations avec Date et Débit/Crédit ou Montant.");
+            return;
+        }
+
+        BANK_RECON_STATE.active = true;
+        BANK_RECON_STATE.fileName = file.name || "Releve_Bancaire.csv";
+        BANK_RECON_STATE.rawOperations = parsed.operations;
+        BANK_RECON_STATE.totalDebit = parsed.totalDebit;
+        BANK_RECON_STATE.totalCredit = parsed.totalCredit;
+
+        executeBankReconciliation();
+        renderBankReconciliationView();
+
+        const outContainer = document.getElementById("bank-reconcile-output");
+        const topActions = document.getElementById("bank-reconcile-top-actions");
+        if (outContainer) outContainer.style.display = "block";
+        if (topActions) topActions.style.display = "inline-flex";
+
+        // Default to first subtab
+        switchBankSubTab(BANK_RECON_STATE.missingInCompta.length > 0 ? 'missing' : (BANK_RECON_STATE.matched.some(m => m.status === 'A_POINTER') ? 'topoint' : 'matched'));
+
+    } catch (err) {
+        console.error("Bank CSV Parse Error:", err);
+        alert("Erreur lors de la lecture du fichier bancaire : " + err.message);
+    }
+}
+
+function readBankFileAsText(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const buffer = e.target.result;
+            try {
+                // Try UTF-8 first
+                const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+                resolve(utf8Decoder.decode(buffer));
+            } catch (err) {
+                // Fallback to windows-1252 (ANSI / ISO-8859-1 extended)
+                const winDecoder = new TextDecoder('windows-1252');
+                resolve(winDecoder.decode(buffer));
+            }
+        };
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+function parseBankCsvContent(text) {
+    const rows = [];
+    let currentRow = [];
+    let currentCell = "";
+    let insideQuotes = false;
+
+    // Detect delimiter
+    let sep = ";";
+    const sample = text.slice(0, 2000);
+    const countSemi = (sample.match(/;/g) || []).length;
+    const countComma = (sample.match(/,/g) || []).length;
+    const countTab = (sample.match(/\t/g) || []).length;
+    if (countTab > countSemi && countTab > countComma) sep = "\t";
+    else if (countComma > countSemi) sep = ",";
+
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        const next = text[i + 1];
+
+        if (c === '"') {
+            if (insideQuotes && next === '"') {
+                currentCell += '"';
+                i++;
+            } else {
+                insideQuotes = !insideQuotes;
+            }
+        } else if (c === sep && !insideQuotes) {
+            currentRow.push(currentCell.trim());
+            currentCell = "";
+        } else if ((c === '\r' || c === '\n') && !insideQuotes) {
+            if (c === '\r' && next === '\n') i++;
+            currentRow.push(currentCell.trim());
+            currentCell = "";
+            if (currentRow.some(cell => cell.length > 0)) {
+                rows.push(currentRow);
+            }
+            currentRow = [];
+        } else {
+            currentCell += c;
+        }
+    }
+    if (currentCell.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentCell.trim());
+        if (currentRow.some(cell => cell.length > 0)) rows.push(currentRow);
+    }
+
+    // Header discovery
+    let headerIdx = -1;
+    let colDate = -1, colLibelle = -1, colDebit = -1, colCredit = -1, colMontant = -1;
+
+    for (let i = 0; i < Math.min(35, rows.length); i++) {
+        const row = rows[i].map(c => c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+        const dIdx = row.findIndex(c => c.includes("date"));
+        const debIdx = row.findIndex(c => c.includes("debit"));
+        const credIdx = row.findIndex(c => c.includes("credit"));
+        const mntIdx = row.findIndex(c => c.includes("montant"));
+
+        if (dIdx !== -1 && (debIdx !== -1 || mntIdx !== -1)) {
+            headerIdx = i;
+            colDate = dIdx;
+            colDebit = debIdx;
+            colCredit = credIdx;
+            colMontant = mntIdx;
+            colLibelle = row.findIndex((c, idx) => idx !== colDate && !c.includes("date") && (c.includes("libelle") || c.includes("designation") || c.includes("description") || c.includes("detail") || c.includes("operation")));
+            break;
+        }
+    }
+
+    if (headerIdx === -1) {
+        colDate = 0;
+        colLibelle = 1;
+        colMontant = 2;
+        headerIdx = 0;
+    }
+
+    const operations = [];
+    let totalDebit = 0;
+    let totalCredit = 0;
+
+    for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length <= colDate) continue;
+
+        const rawDate = r[colDate];
+        const isoDate = parseFrenchBankDate(rawDate);
+        if (!isoDate) continue;
+
+        const rawLibelle = (colLibelle !== -1 && colLibelle < r.length) ? (r[colLibelle] || "") : "";
+        const cleanLibelle = rawLibelle.replace(/\r?\n+/g, " - ").replace(/\s+/g, " ").trim();
+
+        let amount = 0;
+        let type = "Dépense";
+
+        if (colDebit !== -1 && colCredit !== -1 && colDebit < r.length) {
+            const dVal = parseBankAmount(r[colDebit]);
+            const cVal = colCredit < r.length ? parseBankAmount(r[colCredit]) : 0;
+            if (dVal !== 0) {
+                amount = Math.abs(dVal);
+                type = "Dépense";
+                totalDebit += amount;
+            } else if (cVal !== 0) {
+                amount = Math.abs(cVal);
+                type = "Recette";
+                totalCredit += amount;
+            }
+        } else if (colMontant !== -1 && colMontant < r.length) {
+            const mVal = parseBankAmount(r[colMontant]);
+            amount = Math.abs(mVal);
+            type = mVal < 0 ? "Dépense" : "Recette";
+            if (mVal < 0) totalDebit += amount;
+            else totalCredit += amount;
+        }
+
+        if (amount > 0) {
+            let chequeNum = null;
+            const chqMatch = cleanLibelle.match(/ch[eèé]que.*?([0-9]{5,7})/i);
+            if (chqMatch) {
+                chequeNum = chqMatch[1];
+            }
+
+            operations.push({
+                id: "bop_" + i + "_" + Math.random().toString(36).substr(2, 4),
+                index: operations.length,
+                date: isoDate,
+                rawDate,
+                libelle: cleanLibelle || "Opération bancaire",
+                amount: Math.round(amount * 100) / 100,
+                type,
+                chequeNum
+            });
+        }
+    }
+
+    return { operations, totalDebit, totalCredit };
+}
+
+function parseBankAmount(val) {
+    if (!val) return 0;
+    const s = String(val).replace(/[\s\u00A0\u202F€]/g, "").replace(",", ".");
+    return parseFloat(s) || 0;
+}
+
+function parseFrenchBankDate(val) {
+    if (!val) return null;
+    const clean = String(val).trim();
+    const parts = clean.split(/[\/\-\.]/);
+    if (parts.length === 3) {
+        if (parts[0].length === 4) {
+            return `${parts[0]}-${parts[1].padStart(2, "0")}-${parts[2].padStart(2, "0")}`;
+        }
+        return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+    }
+    return null;
+}
+
+function formatBankDisplayDate(val) {
+    if (!val) return "--";
+    const clean = String(val).trim();
+    const parts = clean.split(/[-/]/);
+    if (parts.length === 3 && parts[0].length === 4) {
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return clean;
+}
+
+function escapeBankHtml(str) {
+    if (!str) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function getBankCategoryLibelle(catId) {
+    if (!catId) return "";
+    const cat = (STATE.categories || []).find(c => c.id === catId);
+    return cat ? cat.libelle : "";
+}
+
+function executeBankReconciliation() {
+    if (!BANK_RECON_STATE.active || !BANK_RECON_STATE.rawOperations) return;
+
+    const bankOps = BANK_RECON_STATE.rawOperations;
+    const txs = STATE.transactions || [];
+
+    const matchedTxIds = new Set();
+    const matched = [];
+    const missingInCompta = [];
+    const unmatchedCompta = [];
+
+    let minDate = "9999-99-99";
+    let maxDate = "0000-00-00";
+
+    for (const op of bankOps) {
+        if (op.date < minDate) minDate = op.date;
+        if (op.date > maxDate) maxDate = op.date;
+
+        const opDate = new Date(op.date);
+        let bestTx = null;
+        let bestScore = -1;
+
+        for (const tx of txs) {
+            if (matchedTxIds.has(tx.id)) continue;
+
+            const txFlux = (tx.type_flux || tx.type || "Dépense").toLowerCase();
+            if (txFlux !== op.type.toLowerCase()) continue;
+
+            const txAmt = Math.round(Number(tx.montant || tx.prix || 0) * 100) / 100;
+            if (Math.abs(txAmt - op.amount) > 0.05) continue;
+
+            const txDateStr = tx.date_transaction || tx.date;
+            const txDate = txDateStr ? new Date(txDateStr) : opDate;
+            const dayDiff = Math.abs((opDate - txDate) / (1000 * 60 * 60 * 24));
+
+            let score = 0;
+            const hasChqMatch = op.chequeNum && tx.num_cheque && String(tx.num_cheque).includes(op.chequeNum);
+
+            if (hasChqMatch) {
+                // Cheque match with exact number: very high confidence
+                score = 100 - Math.min(dayDiff / 10, 20); // 80 - 100
+            } else if (dayDiff <= 60) {
+                score = 70 - (dayDiff / 60) * 20; // 50 - 70
+            } else if (dayDiff <= 180 && op.chequeNum) {
+                score = 50;
+            }
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestTx = tx;
+            }
+        }
+
+        if (bestTx && bestScore >= 50) {
+            matchedTxIds.add(bestTx.id);
+            const needsPointing = !bestTx.paye || (bestTx.moyen_payement === "Chèque" && !bestTx.cheque_encaisse);
+            matched.push({
+                bankOp: op,
+                tx: bestTx,
+                score: Math.round(bestScore),
+                status: needsPointing ? "A_POINTER" : "OK"
+            });
+        } else {
+            missingInCompta.push(op);
+        }
+    }
+
+    // Look for transactions in statement period that haven't appeared on bank statement
+    for (const tx of txs) {
+        if (matchedTxIds.has(tx.id)) continue;
+        const txDate = tx.date_transaction || tx.date;
+        if (txDate && txDate >= minDate && txDate <= maxDate) {
+            unmatchedCompta.push(tx);
+        }
+    }
+
+    BANK_RECON_STATE.minDate = minDate !== "9999-99-99" ? minDate : null;
+    BANK_RECON_STATE.maxDate = maxDate !== "0000-00-00" ? maxDate : null;
+    BANK_RECON_STATE.matched = matched;
+    BANK_RECON_STATE.missingInCompta = missingInCompta;
+    BANK_RECON_STATE.unmatchedCompta = unmatchedCompta;
+}
+
+function renderBankReconciliationView() {
+    if (!BANK_RECON_STATE.active) return;
+
+    const matchedOk = BANK_RECON_STATE.matched.filter(m => m.status === "OK");
+    const toPoint = BANK_RECON_STATE.matched.filter(m => m.status === "A_POINTER");
+    const missing = BANK_RECON_STATE.missingInCompta;
+    const unmatched = BANK_RECON_STATE.unmatchedCompta;
+
+    // KPI Counters
+    const totalOpsEl = document.getElementById("kpi-bank-total-ops");
+    if (totalOpsEl) totalOpsEl.innerText = BANK_RECON_STATE.rawOperations.length;
+
+    const periodEl = document.getElementById("kpi-bank-period");
+    if (periodEl && BANK_RECON_STATE.minDate && BANK_RECON_STATE.maxDate) {
+        periodEl.innerText = `Du ${formatBankDisplayDate(BANK_RECON_STATE.minDate)} au ${formatBankDisplayDate(BANK_RECON_STATE.maxDate)}`;
+    }
+
+    const matchedEl = document.getElementById("kpi-bank-matched");
+    if (matchedEl) matchedEl.innerText = matchedOk.length;
+
+    const toPointEl = document.getElementById("kpi-bank-to-point");
+    if (toPointEl) toPointEl.innerText = toPoint.length;
+
+    const missingEl = document.getElementById("kpi-bank-missing");
+    if (missingEl) missingEl.innerText = missing.length;
+
+    const unmatEl = document.getElementById("kpi-bank-unmatched-compta");
+    if (unmatEl) unmatEl.innerText = unmatched.length;
+
+    // Subtab Counters
+    const cntMiss = document.getElementById("tab-cnt-missing");
+    if (cntMiss) cntMiss.innerText = missing.length;
+    const cntPt = document.getElementById("tab-cnt-topoint");
+    if (cntPt) cntPt.innerText = toPoint.length;
+    const cntUn = document.getElementById("tab-cnt-unmatched");
+    if (cntUn) cntUn.innerText = unmatched.length;
+    const cntMat = document.getElementById("tab-cnt-matched");
+    if (cntMat) cntMat.innerText = matchedOk.length;
+
+    // Render Table 1: Missing in compta
+    const tbodyMiss = document.getElementById("bank-table-missing");
+    if (tbodyMiss) {
+        if (missing.length === 0) {
+            tbodyMiss.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--success); font-weight: 600;">🎉 Bravo ! Aucune opération manquante. Toutes les lignes du relevé ont été trouvées en comptabilité.</td></tr>`;
+        } else {
+            tbodyMiss.innerHTML = missing.map((op, idx) => {
+                const typeBadge = op.type === "Dépense"
+                    ? `<span class="badge badge-danger" style="font-size: 0.78rem;">Dépense</span>`
+                    : `<span class="badge badge-success" style="font-size: 0.78rem;">Recette</span>`;
+                const chqBadge = op.chequeNum
+                    ? `<span style="font-size: 0.75rem; background: rgba(99, 102, 241, 0.15); color: var(--primary); padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: 600;">Chèque n° ${op.chequeNum}</span>`
+                    : "";
+                const amtColor = op.type === "Dépense" ? "var(--danger)" : "var(--success)";
+                const amtSign = op.type === "Dépense" ? "-" : "+";
+
+                return `
+                    <tr>
+                        <td style="font-weight: 600; white-space: nowrap;">${formatBankDisplayDate(op.date)}</td>
+                        <td>${typeBadge}</td>
+                        <td style="max-width: 320px; font-size: 0.88rem; word-break: break-word;">
+                            ${escapeBankHtml(op.libelle)} ${chqBadge}
+                        </td>
+                        <td style="font-weight: 700; color: ${amtColor}; white-space: nowrap;">
+                            ${amtSign} ${op.amount.toFixed(2)} €
+                        </td>
+                        <td style="text-align: center;">
+                            <button type="button" class="btn btn-primary" onclick="quickCreateTransactionFromBank(${idx})" style="padding: 5px 10px; font-size: 0.8rem; width: 100%;">
+                                <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Ajouter
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+    }
+
+    // Render Table 2: To Point
+    const tbodyPt = document.getElementById("bank-table-topoint");
+    if (tbodyPt) {
+        if (toPoint.length === 0) {
+            tbodyPt.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.9rem;">Aucun chèque ou règlement en attente de pointage.</td></tr>`;
+        } else {
+            tbodyPt.innerHTML = toPoint.map(item => {
+                const op = item.bankOp;
+                const tx = item.tx;
+                const chqStr = tx.num_cheque ? ` (Chèque n° ${tx.num_cheque})` : (op.chequeNum ? ` (Chèque n° ${op.chequeNum})` : "");
+                const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
+
+                return `
+                    <tr>
+                        <td style="font-weight: 600; white-space: nowrap;">${formatBankDisplayDate(op.date)}</td>
+                        <td style="max-width: 250px; font-size: 0.85rem; word-break: break-word;">${escapeBankHtml(op.libelle)}</td>
+                        <td style="font-weight: 700; color: ${op.type === "Dépense" ? "var(--danger)" : "var(--success)"}; white-space: nowrap;">
+                            ${op.amount.toFixed(2)} €
+                        </td>
+                        <td style="font-size: 0.85rem;">
+                            <strong>${escapeBankHtml(tx.description || catStr)}</strong>${chqStr}<br>
+                            <span style="font-size: 0.75rem; color: var(--text-muted);">Saisie le ${formatBankDisplayDate(tx.date_transaction || tx.date)} (${catStr})</span>
+                        </td>
+                        <td style="text-align: center;">
+                            <button type="button" class="btn btn-success" onclick="quickPointBankTransaction('${tx.id}', '${op.date}')" style="padding: 5px 10px; font-size: 0.8rem; width: 100%;">
+                                <i data-lucide="check" style="width: 14px; height: 14px;"></i> Pointer
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+    }
+
+    // Render Table 3: Unmatched Compta
+    const tbodyUn = document.getElementById("bank-table-unmatched");
+    if (tbodyUn) {
+        if (unmatched.length === 0) {
+            tbodyUn.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.9rem;">Aucune écriture comptable isolée sur la période.</td></tr>`;
+        } else {
+            tbodyUn.innerHTML = unmatched.map(tx => {
+                const flux = tx.type_flux || tx.type || "Dépense";
+                const typeBadge = flux === "Dépense"
+                    ? `<span class="badge badge-danger" style="font-size: 0.78rem;">Dépense</span>`
+                    : `<span class="badge badge-success" style="font-size: 0.78rem;">Recette</span>`;
+                const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
+                const amt = Number(tx.montant || tx.prix || 0);
+
+                let statusText = "Non débité";
+                if (tx.moyen_payement === "Chèque") {
+                    statusText = tx.cheque_encaisse ? "Chèque (non vu)" : "Chèque non encaissé";
+                }
+
+                return `
+                    <tr>
+                        <td style="font-weight: 600; white-space: nowrap;">${formatBankDisplayDate(tx.date_transaction || tx.date)}</td>
+                        <td>${typeBadge}</td>
+                        <td style="max-width: 250px; font-size: 0.85rem;">${escapeBankHtml(tx.description || catStr)}</td>
+                        <td style="font-size: 0.85rem;">${escapeBankHtml(tx.moyen_payement || "Chèque")} ${tx.num_cheque ? `n° ${tx.num_cheque}` : ""}</td>
+                        <td style="font-weight: 700; white-space: nowrap;">${amt.toFixed(2)} €</td>
+                        <td><span class="badge badge-warning" style="font-size: 0.75rem;">${statusText}</span></td>
+                    </tr>
+                `;
+            }).join("");
+        }
+    }
+
+    // Render Table 4: Matched
+    const tbodyMat = document.getElementById("bank-table-matched");
+    if (tbodyMat) {
+        if (matchedOk.length === 0) {
+            tbodyMat.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.9rem;">Aucune opération rapprochée pour le moment.</td></tr>`;
+        } else {
+            tbodyMat.innerHTML = matchedOk.map(item => {
+                const op = item.bankOp;
+                const tx = item.tx;
+                const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
+
+                return `
+                    <tr>
+                        <td style="font-weight: 600; white-space: nowrap;">${formatBankDisplayDate(op.date)}</td>
+                        <td style="max-width: 220px; font-size: 0.85rem; word-break: break-word;">${escapeBankHtml(op.libelle)}</td>
+                        <td style="font-weight: 700; color: ${op.type === "Dépense" ? "var(--danger)" : "var(--success)"}; white-space: nowrap;">
+                            ${op.amount.toFixed(2)} €
+                        </td>
+                        <td style="font-size: 0.85rem; max-width: 220px;">${escapeBankHtml(tx.description || catStr)}</td>
+                        <td style="font-size: 0.85rem; white-space: nowrap;">${formatBankDisplayDate(tx.date_transaction || tx.date)}</td>
+                        <td><span class="badge badge-success" style="font-size: 0.75rem;">✅ Rapproché</span></td>
+                    </tr>
+                `;
+            }).join("");
+        }
+    }
+
+    safeCreateIcons();
+}
+
+function switchBankSubTab(tabName) {
+    const tabs = ['missing', 'topoint', 'unmatched', 'matched'];
+    tabs.forEach(t => {
+        const pane = document.getElementById('bank-pane-' + t);
+        const btn = document.querySelector(`.bank-subtab-btn[data-banktab="${t}"]`);
+        if (pane) pane.style.display = (t === tabName) ? 'block' : 'none';
+        if (btn) {
+            if (t === tabName) {
+                btn.classList.add('active');
+                btn.style.background = 'var(--primary)';
+                btn.style.color = '#fff';
+            } else {
+                btn.classList.remove('active');
+                btn.style.background = '';
+                btn.style.color = '';
+            }
+        }
+    });
+    safeCreateIcons();
+}
+
+function quickCreateTransactionFromBank(index) {
+    const op = BANK_RECON_STATE.missingInCompta[index];
+    if (!op) return;
+
+    openNewTransactionModal(op.type);
+
+    document.getElementById("transaction-date").value = op.date;
+    document.getElementById("transaction-prix").value = op.amount;
+    document.getElementById("transaction-quantite").value = 1;
+    document.getElementById("transaction-montant").value = op.amount;
+    document.getElementById("transaction-desc").value = op.libelle;
+    document.getElementById("transaction-paye").checked = true;
+
+    // Detect payment method
+    let moyen = "Virement";
+    const lower = op.libelle.toLowerCase();
+    if (op.chequeNum || lower.includes("chèque") || lower.includes("cheque")) {
+        moyen = "Chèque";
+    } else if (lower.includes("carte") || lower.includes(" cb") || lower.includes("facture cb") || lower.includes("retrait dab")) {
+        moyen = "Carte Bancaire";
+    } else if (lower.includes("virement") || lower.includes("vir ") || lower.includes("prélèvement") || lower.includes("prelevement")) {
+        moyen = "Virement";
+    }
+
+    const moyenSelect = document.getElementById("transaction-moyen");
+    if (moyenSelect) {
+        moyenSelect.value = moyen;
+        toggleChequeFields("transaction");
+    }
+
+    if (moyen === "Chèque") {
+        const numChequeInput = document.getElementById("transaction-num-cheque");
+        if (numChequeInput && op.chequeNum) {
+            numChequeInput.value = op.chequeNum;
+        }
+        const encaisseCheckbox = document.getElementById("transaction-cheque-encaisse");
+        if (encaisseCheckbox) {
+            encaisseCheckbox.checked = true;
+        }
+    }
+
+    const infoInput = document.getElementById("transaction-moyen-info");
+    if (infoInput && !infoInput.value) {
+        infoInput.value = op.libelle.slice(0, 80);
+    }
+
+    // Try intelligent category matching
+    const catSelect = document.getElementById("transaction-categorie");
+    if (catSelect && STATE.categories && STATE.categories.length > 0) {
+        const availCats = STATE.categories.filter(c => c.type === op.type || c.type === "Générale");
+        let matchedCat = null;
+        if (lower.includes("frais") || lower.includes("cotisation carte") || lower.includes("commission") || lower.includes("agios")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("bancaire") || c.libelle.toLowerCase().includes("frais"));
+        } else if (lower.includes("assurance") || lower.includes("groupama") || lower.includes("macif")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("assurance"));
+        } else if (lower.includes("sacem")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("sacem"));
+        } else if (lower.includes("edf") || lower.includes("electricite") || lower.includes("eau")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("fluide") || c.libelle.toLowerCase().includes("entretien"));
+        } else if (lower.includes("subvention") || lower.includes("mairie")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("subvention"));
+        } else if (lower.includes("cotisation") || lower.includes("adhesion")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("adhesion") || c.libelle.toLowerCase().includes("cotisation"));
+        } else if (lower.includes("location") || lower.includes("salle")) {
+            matchedCat = availCats.find(c => c.libelle.toLowerCase().includes("location"));
+        }
+
+        if (matchedCat) {
+            catSelect.value = matchedCat.id;
+        }
+    }
+}
+
+function quickPointBankTransaction(txId, opDate) {
+    const tx = (STATE.transactions || []).find(t => t.id === txId);
+    if (!tx) return;
+
+    tx.cheque_encaisse = true;
+    tx.paye = true;
+    if (opDate) tx.date_encaissement = opDate;
+
+    if (isCloudDb()) {
+        db.collection("transactions").doc(txId).update({
+            cheque_encaisse: true,
+            paye: true,
+            date_encaissement: tx.date_encaissement || null
+        }).catch(err => console.error("Cloud update error:", err));
+    }
+
+    saveState();
+    refreshAllViews();
+}
+
+function pointAllPendingBankTransactions() {
+    const toPoint = BANK_RECON_STATE.matched.filter(m => m.status === "A_POINTER");
+    if (toPoint.length === 0) {
+        alert("Aucun chèque ou écriture en attente de pointage.");
+        return;
+    }
+
+    if (!confirm(`Confirmer le pointage de ${toPoint.length} opération(s) comme encaissée(s) et réglée(s) ?`)) {
+        return;
+    }
+
+    toPoint.forEach(item => {
+        const tx = item.tx;
+        const op = item.bankOp;
+        tx.cheque_encaisse = true;
+        tx.paye = true;
+        if (op && op.date) tx.date_encaissement = op.date;
+
+        if (isCloudDb()) {
+            db.collection("transactions").doc(tx.id).update({
+                cheque_encaisse: true,
+                paye: true,
+                date_encaissement: tx.date_encaissement || null
+            }).catch(err => console.error("Cloud update error:", err));
+        }
+    });
+
+    saveState();
+    refreshAllViews();
+}
+
+function refreshBankReconciliationIfActive() {
+    if (BANK_RECON_STATE.active && BANK_RECON_STATE.rawOperations && BANK_RECON_STATE.rawOperations.length > 0) {
+        executeBankReconciliation();
+        renderBankReconciliationView();
+    }
+}
+
+function resetBankReconciliation() {
+    BANK_RECON_STATE.active = false;
+    BANK_RECON_STATE.fileName = "";
+    BANK_RECON_STATE.rawOperations = [];
+    BANK_RECON_STATE.matched = [];
+    BANK_RECON_STATE.missingInCompta = [];
+    BANK_RECON_STATE.unmatchedCompta = [];
+
+    const outContainer = document.getElementById("bank-reconcile-output");
+    const topActions = document.getElementById("bank-reconcile-top-actions");
+    if (outContainer) outContainer.style.display = "none";
+    if (topActions) topActions.style.display = "none";
+
+    const fileInput = document.getElementById("bank-csv-file-input");
+    if (fileInput) fileInput.value = "";
+}
+
+function exportBankReconciliationReport() {
+    if (!BANK_RECON_STATE.active) {
+        alert("Aucun rapprochement bancaire n'est actuellement actif.");
+        return;
+    }
+
+    const matchedOk = BANK_RECON_STATE.matched.filter(m => m.status === "OK");
+    const toPoint = BANK_RECON_STATE.matched.filter(m => m.status === "A_POINTER");
+    const missing = BANK_RECON_STATE.missingInCompta;
+    const unmatched = BANK_RECON_STATE.unmatchedCompta;
+
+    const now = new Date();
+    const dateStr = formatDate(now);
+    const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+    let lines = [];
+    lines.push("================================================================================");
+    lines.push("     RAPPORT DE RAPPROCHEMENT BANCAIRE - FOYER RURAL D'ESNOMS AU VAL");
+    lines.push("================================================================================");
+    lines.push(`Date d'édition   : ${dateStr} à ${timeStr}`);
+    lines.push(`Fichier analysé  : ${BANK_RECON_STATE.fileName}`);
+    if (BANK_RECON_STATE.minDate && BANK_RECON_STATE.maxDate) {
+        lines.push(`Période relevé   : Du ${formatBankDisplayDate(BANK_RECON_STATE.minDate)} au ${formatBankDisplayDate(BANK_RECON_STATE.maxDate)}`);
+    }
+    lines.push("");
+    lines.push("--------------------------------------------------------------------------------");
+    lines.push("1. SYNTHÈSE GLOBALE DU RAPPROCHEMENT");
+    lines.push("--------------------------------------------------------------------------------");
+    lines.push(`Total opérations relevé bancaire   : ${BANK_RECON_STATE.rawOperations.length}`);
+    lines.push(`  - Total débits relevé            : -${BANK_RECON_STATE.totalDebit.toFixed(2)} €`);
+    lines.push(`  - Total crédits relevé           : +${BANK_RECON_STATE.totalCredit.toFixed(2)} €`);
+    lines.push(`Opérations rapprochées (OK)        : ${matchedOk.length}`);
+    lines.push(`Opérations à pointer / chèques     : ${toPoint.length}`);
+    lines.push(`Opérations bancaires non saisies   : ${missing.length} (Anomalies / Oublis)`);
+    lines.push(`Écritures compta non débitées      : ${unmatched.length} (En attente en banque)`);
+    lines.push("");
+
+    if (missing.length > 0) {
+        lines.push("--------------------------------------------------------------------------------");
+        lines.push(`2. ANOMALIES : OPÉRATIONS BANCAIRES ABSENTES DE LA COMPTABILITÉ (${missing.length})`);
+        lines.push("--------------------------------------------------------------------------------");
+        lines.push("Date       | Type    | Montant     | Libellé bancaire");
+        lines.push("-----------+---------+-------------+--------------------------------------------");
+        missing.forEach(op => {
+            const d = formatBankDisplayDate(op.date).padEnd(10, ' ');
+            const t = op.type.padEnd(7, ' ');
+            const a = (op.amount.toFixed(2) + " €").padStart(11, ' ');
+            lines.push(`${d} | ${t} | ${a} | ${op.libelle}`);
+        });
+        lines.push("");
+    }
+
+    if (toPoint.length > 0) {
+        lines.push("--------------------------------------------------------------------------------");
+        lines.push(`3. CHÈQUES & ÉCRITURES TROUVÉES EN ATTENTE DE POINTAGE (${toPoint.length})`);
+        lines.push("--------------------------------------------------------------------------------");
+        lines.push("Date Bque  | Montant     | Libellé Banque              | Écriture Compta Liée");
+        lines.push("-----------+-------------+-----------------------------+------------------------");
+        toPoint.forEach(item => {
+            const d = formatBankDisplayDate(item.bankOp.date).padEnd(10, ' ');
+            const a = (item.bankOp.amount.toFixed(2) + " €").padStart(11, ' ');
+            const b = item.bankOp.libelle.slice(0, 27).padEnd(27, ' ');
+            const c = `${item.tx.description || 'Compta'} (Saisie: ${formatBankDisplayDate(item.tx.date_transaction || item.tx.date)})`;
+            lines.push(`${d} | ${a} | ${b} | ${c}`);
+        });
+        lines.push("");
+    }
+
+    if (unmatched.length > 0) {
+        lines.push("--------------------------------------------------------------------------------");
+        lines.push(`4. ÉCRITURES COMPTABLES DE LA PÉRIODE NON PASSÉES EN BANQUE (${unmatched.length})`);
+        lines.push("--------------------------------------------------------------------------------");
+        lines.push("Date Cpta  | Type    | Montant     | Moyen       | Description");
+        lines.push("-----------+---------+-------------+-------------+------------------------------");
+        unmatched.forEach(tx => {
+            const d = formatBankDisplayDate(tx.date_transaction || tx.date).padEnd(10, ' ');
+            const t = (tx.type_flux || tx.type || "Dépense").padEnd(7, ' ');
+            const a = (Number(tx.montant || tx.prix || 0).toFixed(2) + " €").padStart(11, ' ');
+            const m = (tx.moyen_payement || "Chèque").padEnd(11, ' ');
+            lines.push(`${d} | ${t} | ${a} | ${m} | ${tx.description || ''}`);
+        });
+        lines.push("");
+    }
+
+    lines.push("================================================================================");
+    lines.push("Fin du rapport de rapprochement bancaire.");
+    lines.push("================================================================================");
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Rapport_Rapprochement_Bancaire_${dateStr.replace(/\//g, "-")}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }

@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.14`** (datée du *25 novembre 2026*).
+- **Version actuelle** : **`v8.15`** (datée du *25 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -179,6 +179,16 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Manifestations** : disponible pour les dépenses d'événement, les relèves de caisse des stands (avec sélection explicite du mode de paiement : Espèces, Carte Bancaire, Chèque, Virement) et les fiches partenaires/sponsors.
   - **Synchronisation & Rétrocompatibilité Cloud** : encodage transparent préservant 100% de la structure de base PostgreSQL/Supabase.
   - **Exportation & Importation Excel (.xlsx)** : colonne dédiée "Détails / Infos Paiement" intégrée dans les onglets Dépenses, Recettes, Manif - Dépenses, Manif - Recettes et Manif - Sponsors.
+
+### G. Rapprochement Bancaire Automatique & Détection des Anomalies (Relevé CSV) (depuis v8.15)
+- Module intégré dans l'onglet **Paramètres** permettant d'importer une extraction bancaire au format CSV (Crédit Agricole, Banque Populaire, ou toute banque française) sans aucune configuration complexe :
+  - **Lecture & Décodage Universels** : gestion automatique des encodages UTF-8 et Windows-1252 (ANSI), détection automatique des séparateurs (`;`, `,`, `\t`), parsing des libellés multilignes entre guillemets et repérage dynamique des colonnes de Date, Libellé, Débit, Crédit ou Montant.
+  - **Moteur de Rapprochement Intelligent** : algorithme de scoring comparant le type de flux, le montant exact, la proximité temporelle et les numéros de chèques extraits des libellés bancaires.
+  - **Tableau de Bord & Indicateurs KPI** : affiche instantanément le nombre d'opérations du relevé, les montants totaux débités et crédités, le nombre d'opérations rapprochées en conformité, les chèques à pointer, les opérations non saisies en compta et les écritures comptables en attente de débit bancaire.
+  - **Actions Rapides en 1 Clic** :
+    - *Ajout direct en comptabilité* : pré-remplit instantanément le formulaire de transaction avec la date, le montant, le type, le libellé, le mode de paiement et la catégorie déduite.
+    - *Pointage immédiat* : pointe les chèques et règlements en 1 clic unitaire ou via le bouton « Tout Pointer en 1 Clic ».
+    - *Rapport d'Anomalies (.txt)* : exporte un compte-rendu clair et structuré téléchargeable pour les vérifications de trésorerie ou le commissariat aux comptes.
 
 ---
 
