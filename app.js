@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.12";
+const APP_VERSION = "8.13";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -8066,95 +8066,484 @@ function downloadExcelTemplate() {
     XLSX.writeFile(wb, "Modele_Historique_Foyer_Rural.xlsx");
 }
 
+// --- Helpers for Full Excel Export ---
+function autoFitExcelColumns(aoaData) {
+    if (!aoaData || aoaData.length === 0) return [];
+    const colWidths = [];
+    aoaData.forEach(row => {
+        if (!Array.isArray(row)) return;
+        row.forEach((cell, colIdx) => {
+            const str = (cell !== null && cell !== undefined) ? String(cell) : "";
+            const lines = str.split("\n");
+            let maxLineLen = 0;
+            lines.forEach(l => {
+                if (l.length > maxLineLen) maxLineLen = l.length;
+            });
+            const len = Math.min(Math.max(maxLineLen + 3, 10), 65);
+            colWidths[colIdx] = Math.max(colWidths[colIdx] || 10, len);
+        });
+    });
+    return colWidths.map(w => ({ wch: w }));
+}
+
+function appendSheetWithAutoCols(wb, aoaData, sheetName) {
+    const ws = XLSX.utils.aoa_to_sheet(aoaData);
+    ws['!cols'] = autoFitExcelColumns(aoaData);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+}
+
+function getPeriodForDate(dateStr) {
+    if (!dateStr) return "";
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return "";
+    const y = d.getFullYear();
+    const m = d.getMonth(); // 0 is January, 9 is October
+    if (m >= 9) {
+        return `${y}-${y + 1}`;
+    } else {
+        return `${y - 1}-${y}`;
+    }
+}
+
 function exportFullDatabaseToExcel() {
     if (typeof XLSX === 'undefined') {
-        alert("La bibliothèque Excel (SheetJS) n'est pas encore chargée.");
+        alert("La bibliothèque Excel (SheetJS) n'est pas encore chargée. Veuillez patienter ou vérifier votre connexion.");
         return;
     }
 
     const wb = XLSX.utils.book_new();
+    const toNum = (val) => {
+        if (val === null || val === undefined || val === "") return 0;
+        const n = Number(val);
+        return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+    };
 
+    // -------------------------------------------------------------
+    // 1 & 2. COMPTABILITÉ GÉNÉRALE : DÉPENSES & RECETTES (TOUTES PÉRIODES)
+    // -------------------------------------------------------------
     const headersCompta = [
-        "Date (AAAA-MM-JJ)", "Catégorie", "Description",
+        "Date (AAAA-MM-JJ)", "Exercice", "Catégorie", "Description / Objet",
         "Montant (€)", "Quantité", "Prix Unitaire (€)", "Moyen de Paiement",
-        "Statut (Payé/En attente)", "N° de Chèque", "Chèque Encaissé (Oui/Non)",
-        "Adhérent (Nom Prénom)", "Manifestation", "Équipement"
+        "Statut (Payé/En attente)", "N° de Chèque", "Chèque Encaissé (Oui/Non)", "Date d'Encaissement",
+        "Adhérent Lié", "Manifestation Liée", "Investissement Lié", "Équipement Partagé Lié",
+        "N° Facture / Reçu", "Client Facture", "ID Transaction"
     ];
 
-    const periodTx = (STATE.transactions || []).filter(t => isDateInPeriod(t.date_transaction, STATE.currentPeriod));
-
-    const mapTxRow = t => {
+    const mapComptaRow = t => {
         const cat = (STATE.categories || []).find(c => c.id === t.categorie_id);
         const adh = (STATE.adherents || []).find(a => a.id === t.adherent_id);
         const man = (STATE.manifestations || []).find(m => m.id === t.manifestation_id);
+        const inv = (STATE.investissements || []).find(i => i.id === t.investissement_id);
         const eq = (STATE.sharedEquipments || []).find(e => e.id === t.shared_equipment_id);
-
-        const adhName = adh ? `${adh.nom} ${adh.prenom}`.trim() : "";
-        const manName = man ? man.nom : "";
-        const eqName = eq ? eq.nom : "";
+        const catNom = cat ? (cat.nom || cat.libelle || "") : (t.categorie_nom || "");
+        const adhNom = adh ? `${adh.nom || ""} ${adh.prenom || ""}`.trim() : "";
+        const manNom = man ? man.nom : (t.manifestation_nom || "");
+        const invNom = inv ? inv.libelle : "";
+        const eqNom = eq ? eq.nom : "";
+        const exercice = getPeriodForDate(t.date_transaction) || t.exercice || "";
 
         return [
             t.date_transaction || "",
-            cat ? cat.nom : "",
+            exercice,
+            catNom,
             t.description || "",
-            Number(t.montant || 0).toFixed(2),
-            t.quantite || 1,
-            Number(t.prix || t.montant || 0).toFixed(2),
+            toNum(t.montant),
+            Number(t.quantite || 1),
+            toNum(t.prix || t.prix_unitaire || t.montant),
             t.moyen_payement || "Chèque",
             t.paye ? "Payé" : "En attente",
             t.num_cheque || "",
             t.cheque_encaisse ? "Oui" : "Non",
-            adhName,
-            manName,
-            eqName
+            t.date_encaissement || "",
+            adhNom,
+            manNom,
+            invNom,
+            eqNom,
+            t.facture_numero || t.num_recu || "",
+            t.facture_client_nom || "",
+            t.id || ""
         ];
     };
 
-    const depensesRows = periodTx.filter(t => t.type_flux === "Dépense").map(mapTxRow);
-    const recettesRows = periodTx.filter(t => t.type_flux === "Recette").map(mapTxRow);
+    // Sort descending by date
+    const allTx = (STATE.transactions || []).slice().sort((a, b) => (b.date_transaction || "").localeCompare(a.date_transaction || ""));
+    const depensesRows = allTx.filter(t => t.type_flux === "Dépense").map(mapComptaRow);
+    const recettesRows = allTx.filter(t => t.type_flux === "Recette").map(mapComptaRow);
 
-    const wsDepenses = XLSX.utils.aoa_to_sheet([headersCompta, ...depensesRows]);
-    const wsRecettes = XLSX.utils.aoa_to_sheet([headersCompta, ...recettesRows]);
+    appendSheetWithAutoCols(wb, [headersCompta, ...depensesRows], "Dépenses");
+    appendSheetWithAutoCols(wb, [headersCompta, ...recettesRows], "Recettes");
 
-    // 2. Adhérents
-    const adhHeaders = [
-        "Nom", "Prénom", "Email", "Téléphone", "Adresse",
-        "Date d'adhésion (AAAA-MM-JJ)", "Cotisation Réglée (Oui/Non)", "Section"
+    // -------------------------------------------------------------
+    // 3. TRANSACTIONS DE MANIFESTATION : DÉPENSES
+    // -------------------------------------------------------------
+    const headersManifDep = [
+        "Manifestation", "Date (AAAA-MM-JJ)", "Description / Objet", "Montant (€)",
+        "Catégorie", "Bénéficiaire / Payé à", "Moyen de Paiement", "Statut (Payé/En attente)",
+        "Commentaire", "N° Transaction Compta Liée", "ID Dépense Manif"
+    ];
+    const manifExpenses = (STATE.feteRuraleExpenses || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const manifDepRows = manifExpenses.map(e => {
+        const man = (STATE.manifestations || []).find(m => m.id === e.manifestation_id);
+        const manNom = man ? man.nom : (e.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (e.manifestation_id || ""));
+        return [
+            manNom,
+            e.date || "",
+            e.description || "",
+            toNum(e.montant),
+            e.categorie || "",
+            e.paye_a || "",
+            e.moyen_payement || "Espèces",
+            e.paye ? "Payé" : "En attente",
+            e.commentaire || "",
+            e.transaction_id || "",
+            e.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersManifDep, ...manifDepRows], "Manif - Dépenses");
+
+    // -------------------------------------------------------------
+    // 4. TRANSACTIONS DE MANIFESTATION : RECETTES & RELÈVES DES STANDS
+    // -------------------------------------------------------------
+    const headersManifRec = [
+        "Manifestation", "Stand", "Date (AAAA-MM-JJ)", "Montant Relevé (€)",
+        "Commentaire / Détail", "N° Transaction Compta Liée", "ID Relève"
+    ];
+    const manifReceipts = (STATE.feteRuraleReceipts || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const manifRecRows = manifReceipts.map(r => {
+        const man = (STATE.manifestations || []).find(m => m.id === r.manifestation_id);
+        const manNom = man ? man.nom : (r.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (r.manifestation_id || ""));
+        const stand = (STATE.feteRuraleStands || []).find(s => s.id === r.stand_id);
+        const standNom = stand ? stand.nom : (r.stand_id || "");
+        return [
+            manNom,
+            standNom,
+            r.date || "",
+            toNum(r.montant),
+            r.comment || "",
+            r.transaction_id || "",
+            r.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersManifRec, ...manifRecRows], "Manif - Recettes");
+
+    // -------------------------------------------------------------
+    // 5. TRANSACTIONS DE MANIFESTATION : STANDS & FONDS DE CAISSE
+    // -------------------------------------------------------------
+    const headersManifStands = [
+        "Manifestation", "Nom du Stand", "Fond de Caisse Initial (€)", "ID Stand"
+    ];
+    const manifStands = (STATE.feteRuraleStands || []);
+    const manifStandsRows = manifStands.map(s => {
+        const man = (STATE.manifestations || []).find(m => m.id === s.manifestation_id);
+        const manNom = man ? man.nom : (s.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (s.manifestation_id || ""));
+        return [
+            manNom,
+            s.nom || "",
+            toNum(s.fond_de_caisse),
+            s.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersManifStands, ...manifStandsRows], "Manif - Stands");
+
+    // -------------------------------------------------------------
+    // 6. TRANSACTIONS DE MANIFESTATION : SPONSORS & PARTENAIRES
+    // -------------------------------------------------------------
+    const headersManifPartners = [
+        "Manifestation", "Entreprise / Partenaire", "Nom du Contact", "Suivi Par (Responsable)",
+        "Montant Sponsoring (€)", "Moyen de Paiement", "Statut (Payé/En attente)",
+        "N° Transaction Compta Liée", "ID Partenaire"
+    ];
+    const manifPartners = (STATE.feteRuralePartners || []);
+    const manifPartnersRows = manifPartners.map(p => {
+        const man = (STATE.manifestations || []).find(m => m.id === p.manifestation_id);
+        const manNom = man ? man.nom : (p.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (p.manifestation_id || ""));
+        return [
+            manNom,
+            p.entreprise || "",
+            p.contact || "",
+            p.suivi_par || "",
+            toNum(p.montant_sponsoring),
+            p.moyen_payement || "Chèque",
+            p.paye ? "Payé" : "En attente",
+            p.transaction_id || "",
+            p.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersManifPartners, ...manifPartnersRows], "Manif - Sponsors");
+
+    // -------------------------------------------------------------
+    // 7. MANIFESTATIONS & BILANS SYNTHÉTIQUES
+    // -------------------------------------------------------------
+    const headersMan = [
+        "Nom de l'Événement", "Date Début (AAAA-MM-JJ)", "Date Fin (AAAA-MM-JJ)", "Lieu",
+        "Budget Prévu (€)", "Statut (En cours/Terminée)", "Total Recettes Réalisées (€)",
+        "Total Dépenses Réalisées (€)", "Résultat Net (€)", "Description / Détails",
+        "Événement Spécial", "ID Manifestation"
+    ];
+    const manRows = (STATE.manifestations || []).map(m => {
+        let finances = { totalRecettes: 0, totalDepenses: 0, net: 0 };
+        if (typeof getManifestationFinances === 'function') {
+            finances = getManifestationFinances(m.id);
+        }
+        return [
+            m.nom || "",
+            m.date_debut || "",
+            m.date_fin || "",
+            m.lieu || "",
+            toNum(m.budget_prevu),
+            m.statut || "Terminée",
+            toNum(finances.totalRecettes),
+            toNum(finances.totalDepenses),
+            toNum(finances.net),
+            m.description || "",
+            m.special ? "Oui" : "Non",
+            m.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersMan, ...manRows], "Manifestations");
+
+    // -------------------------------------------------------------
+    // 8. ADHÉRENTS
+    // -------------------------------------------------------------
+    const headersAdh = [
+        "N° Adhérent", "Nom", "Prénom", "Sexe", "Date Naissance (AAAA-MM-JJ)",
+        "Email", "Téléphone", "Adresse", "Section", "Date Adhésion (AAAA-MM-JJ)",
+        "Cotisation Réglée (Oui/Non)", "Cotisation à Jour (Oui/Non)", "Périodes Gestanet", "ID Adhérent"
     ];
     const adhRows = (STATE.adherents || []).map(a => [
-        a.nom || "", a.prenom || "", a.email || "", a.telephone || "", a.adresse || "",
-        a.date_adhesion || "", a.cotisation_reglee ? "Oui" : "Non", a.section || "Général"
+        a.numero_adherent || "",
+        a.nom || "",
+        a.prenom || "",
+        a.sexe || "",
+        a.date_naissance || "",
+        a.email || "",
+        a.telephone || "",
+        a.adresse || "",
+        a.section || "Général",
+        a.date_adhesion || "",
+        a.cotisation_reglee ? "Oui" : "Non",
+        a.cotisation_a_jour ? "Oui" : "Non",
+        Array.isArray(a.gestanet_periods) ? a.gestanet_periods.join(", ") : (a.gestanet_periods || ""),
+        a.id || ""
     ]);
-    const wsAdh = XLSX.utils.aoa_to_sheet([adhHeaders, ...adhRows]);
+    appendSheetWithAutoCols(wb, [headersAdh, ...adhRows], "Adhérents");
 
-    // 3. Manifestations
-    const manHeaders = ["Nom Événement", "Date Début (AAAA-MM-JJ)", "Date Fin (AAAA-MM-JJ)", "Description", "Statut (Terminée/En cours)"];
-    const manRows = (STATE.manifestations || []).map(m => [
-        m.nom || "", m.date_debut || "", m.date_fin || "", m.description || "", m.statut || "Terminée"
-    ]);
-    const wsMan = XLSX.utils.aoa_to_sheet([manHeaders, ...manRows]);
-
-    // 4. Investissements
-    const invHeaders = [
+    // -------------------------------------------------------------
+    // 9. INVESTISSEMENTS & AMORTISSEMENTS
+    // -------------------------------------------------------------
+    const headersInv = [
         "Libellé Matériel", "Date Acquisition (AAAA-MM-JJ)", "Montant Achat (€)",
-        "Durée Amortissement (ans)", "État (Neuf/Occasion)", "Moyen de Paiement",
-        "N° de Chèque", "Chèque Encaissé (Oui/Non)"
+        "Durée Amortissement (ans)", "Amortissement Annuel (€/an)", "Valeur Résiduelle (€)",
+        "État (Neuf/Occasion)", "Moyen de Paiement", "N° de Chèque", "Chèque Encaissé (Oui/Non)",
+        "Remarques", "ID Investissement"
     ];
-    const invRows = (STATE.investissements || []).map(i => [
-        i.libelle || "", i.date_acquisition || "", Number(i.montant_achat || 0).toFixed(2),
-        i.duree_amortissement_ans || 0, i.etat || "Neuf", i.moyen_payement || "Virement",
-        i.num_cheque || "", i.cheque_encaisse ? "Oui" : "Non"
+    const invRows = (STATE.investissements || []).map(i => {
+        const duree = Number(i.duree_amortissement_ans || 0);
+        const montant = Number(i.montant_achat || 0);
+        const amortAnnuel = duree > 0 ? toNum(montant / duree) : 0;
+        return [
+            i.libelle || "",
+            i.date_acquisition || "",
+            toNum(montant),
+            duree,
+            amortAnnuel,
+            toNum(i.valeur_residuelle),
+            i.etat || "Neuf",
+            i.moyen_payement || "Virement",
+            i.num_cheque || "",
+            i.cheque_encaisse ? "Oui" : "Non",
+            i.remarques || "",
+            i.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersInv, ...invRows], "Investissements");
+
+    // -------------------------------------------------------------
+    // 10. STOCK & BUVETTE
+    // -------------------------------------------------------------
+    const headersStock = [
+        "Nom Article / Boisson", "Catégorie de Stock", "Prix Vente Unitaire (€)",
+        "Quantité en Stock", "Unité", "Contenance", "Seuil d'Alerte",
+        "Valeur Stock Estimée (€)", "Statut Alerte", "ID Produit"
+    ];
+    const stockRows = (STATE.produits || []).map(p => {
+        const qte = Number(p.quantite_stock || 0);
+        const prix = Number(p.prix || 0);
+        const seuil = Number(p.seuil_alerte || 0);
+        const alerte = qte <= seuil ? "Alerte Stock Bas" : "OK";
+        return [
+            p.nom_boisson || "",
+            p.categorie_stock || "Boissons",
+            toNum(prix),
+            qte,
+            p.unite || "bouteille",
+            p.contenance || "",
+            seuil,
+            toNum(qte * prix),
+            alerte,
+            p.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersStock, ...stockRows], "Stock & Buvette");
+
+    // -------------------------------------------------------------
+    // 11. RÉSERVATIONS TENNIS
+    // -------------------------------------------------------------
+    const headersTennis = [
+        "Date (AAAA-MM-JJ)", "Créneau Horaire", "Court", "Adhérent (Nom Prénom)",
+        "Email Adhérent", "Téléphone Adhérent", "ID Réservation"
+    ];
+    const tennisRows = (STATE.reservations || []).map(r => {
+        const adh = (STATE.adherents || []).find(a => a.id === r.adherent_id);
+        const adhNom = adh ? `${adh.nom || ""} ${adh.prenom || ""}`.trim() : (r.adherent_id || "");
+        const hourStr = (r.hour !== undefined && r.hour !== null) ? `${r.hour}h00 - ${Number(r.hour) + 1}h00` : "";
+        return [
+            r.date || "",
+            hourStr,
+            r.court || "Court 1",
+            adhNom,
+            adh ? (adh.email || "") : "",
+            adh ? (adh.telephone || "") : "",
+            r.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersTennis, ...tennisRows], "Réservations Tennis");
+
+    // -------------------------------------------------------------
+    // 12. ÉQUIPEMENTS PARTAGÉS (PRÊT DE MATÉRIEL)
+    // -------------------------------------------------------------
+    const headersEquip = [
+        "Nom du Matériel", "Description", "Associations Partenaires Associées", "ID Équipement"
+    ];
+    const equipRows = (STATE.sharedEquipments || []).map(e => [
+        e.nom || "",
+        e.description || "",
+        Array.isArray(e.partners) ? e.partners.join(", ") : (e.partners || ""),
+        e.id || ""
     ]);
-    const wsInv = XLSX.utils.aoa_to_sheet([invHeaders, ...invRows]);
+    appendSheetWithAutoCols(wb, [headersEquip, ...equipRows], "Équipements Partagés");
 
-    XLSX.utils.book_append_sheet(wb, wsDepenses, "Dépenses");
-    XLSX.utils.book_append_sheet(wb, wsRecettes, "Recettes");
-    XLSX.utils.book_append_sheet(wb, wsAdh, "Adhérents");
-    XLSX.utils.book_append_sheet(wb, wsMan, "Manifestations");
-    XLSX.utils.book_append_sheet(wb, wsInv, "Investissements");
+    // -------------------------------------------------------------
+    // 13. ASSOCIATIONS PARTENAIRES
+    // -------------------------------------------------------------
+    const headersAssoc = [
+        "Nom de l'Association", "Personne Contact", "Email", "Téléphone",
+        "Adresse", "N° SIRET", "ID Association"
+    ];
+    const assocRows = (STATE.partnerAssociations || []).map(pa => [
+        pa.nom || "",
+        pa.contact || "",
+        pa.email || "",
+        pa.phone || "",
+        pa.adresse || "",
+        pa.siret || "",
+        pa.id || ""
+    ]);
+    appendSheetWithAutoCols(wb, [headersAssoc, ...assocRows], "Assoc Partenaires");
 
+    // -------------------------------------------------------------
+    // 14. NOTES & RÉUNIONS
+    // -------------------------------------------------------------
+    const headersNotes = [
+        "Titre de la Note / Réunion", "Date (AAAA-MM-JJ)", "Manifestation Liée",
+        "Contenu / Compte-Rendu", "ID Note"
+    ];
+    const notesRows = (STATE.notes || []).map(n => {
+        const man = (STATE.manifestations || []).find(m => m.id === n.manifestation_id);
+        return [
+            n.titre || "",
+            n.date_reunion || "",
+            man ? man.nom : "",
+            n.contenu || "",
+            n.id || ""
+        ];
+    });
+    appendSheetWithAutoCols(wb, [headersNotes, ...notesRows], "Notes & Réunions");
+
+    // -------------------------------------------------------------
+    // 15. CATÉGORIES COMPTABLES
+    // -------------------------------------------------------------
+    const headersCat = [
+        "Libellé de la Catégorie", "Type de Flux (Recette/Dépense)", "ID Catégorie"
+    ];
+    const catRows = (STATE.categories || []).map(c => [
+        c.nom || c.libelle || "",
+        c.type || "Recette",
+        c.id || ""
+    ]);
+    appendSheetWithAutoCols(wb, [headersCat, ...catRows], "Catégories Compta");
+
+    // -------------------------------------------------------------
+    // 16. UTILISATEURS & DROITS (PROFILS)
+    // -------------------------------------------------------------
+    const headersUsers = [
+        "Nom Utilisateur", "Email", "Rôle", "Permissions Spécifiques", "Date Création", "ID Profil"
+    ];
+    const userRows = (STATE.profiles || []).map(p => [
+        p.name || "",
+        p.email || "",
+        p.role || "Utilisateur",
+        p.permissions ? JSON.stringify(p.permissions) : "Toutes les autorisations",
+        p.created_at || "",
+        p.id || ""
+    ]);
+    appendSheetWithAutoCols(wb, [headersUsers, ...userRows], "Utilisateurs & Droits");
+
+    // -------------------------------------------------------------
+    // 17. BOÎTE À IDÉES & DEMANDES D'ÉVOLUTION
+    // -------------------------------------------------------------
+    const headersIdeas = [
+        "Description de la Demande / Idée", "Type (Amélioration/Bug/Idée)", "Statut (À faire/En cours/Fait)", "Date Création", "ID"
+    ];
+    const ideaRows = (STATE.evolutionNotes || []).map(en => [
+        en.text || "",
+        en.type || "Idée",
+        en.status || "À faire",
+        en.created_at || "",
+        en.id || ""
+    ]);
+    appendSheetWithAutoCols(wb, [headersIdeas, ...ideaRows], "Boîte à Idées");
+
+    // -------------------------------------------------------------
+    // 18. PARAMÈTRES & CONFIGURATION GÉNÉRALE
+    // -------------------------------------------------------------
+    const headersParams = [
+        "Catégorie de Paramètre", "Paramètre / Clé", "Valeur Actuelle", "Description & Usage"
+    ];
+    const emitter = typeof getEmitterInfo === 'function' ? getEmitterInfo() : {};
+    const cotisAmount = typeof getCotisationAmount === 'function' ? getCotisationAmount() : 20.00;
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png";
+    const logoOpacity = localStorage.getItem("foyer_logo_opacity") !== null ? Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
+
+    const paramsRows = [
+        ["Association", "Nom de l'Association", emitter.nom || "", "Nom officiel de l'association (émetteur des factures et reçus)"],
+        ["Association", "Statut Juridique", emitter.status || "", "Forme juridique (ex: Association Loi 1901)"],
+        ["Association", "Adresse du Siège", emitter.adresse || "", "Adresse postale officielle de l'association"],
+        ["Association", "Email de Contact", emitter.email || "", "Adresse électronique officielle de contact"],
+        ["Association", "Téléphone", emitter.phone || "", "Numéro de téléphone de contact"],
+        ["Association", "Numéro SIRET", emitter.siret || "", "Numéro SIRET officiel de l'association"],
+        ["Association", "Coordonnées Bancaires (IBAN)", emitter.iban || "", "Numéro IBAN bancaire figurant sur les factures et reçus"],
+        ["Adhésions", "Tarif Cotisation Annuelle Standard (€)", toNum(cotisAmount), "Montant par défaut de la cotisation annuelle adhérent"],
+        ["Personnalisation", "Opacité du Filigrane Logo", `${Math.round(logoOpacity * 100)}%`, "Niveau de transparence du filigrane d'arrière-plan"],
+        ["Personnalisation", "Source Logo", logoUrl.startsWith("data:") ? "Image personnalisée en cache" : logoUrl, "Chemin ou source du logo actif"],
+        ["Système & Cloud", "Mode de Base de Données", (dbMode || "local").toUpperCase(), "Moteur actif : LOCAL (navigateur), SUPABASE ou FIREBASE"],
+        ["Système & Cloud", "Supabase Cloud URL", STATE.supabaseConfig?.url || "Non configuré", "URL de l'instance PostgreSQL Supabase Cloud"],
+        ["Système & Cloud", "Supabase Project Ref", STATE.supabaseConfig?.projectRef || "", "Référence unique du projet Supabase"],
+        ["Système & Cloud", "Supabase Synchro en Temps Réel", STATE.supabaseEnabled ? "Activé" : "Désactivé", "État de la synchronisation Supabase en temps réel"],
+        ["Système & Cloud", "Période Comptable Active", STATE.currentPeriod || "Toutes", "Exercice comptable actuellement sélectionné"],
+        ["Système & Cloud", "Version du Logiciel", APP_VERSION, "Numéro de version de l'application Foyer Rural"],
+        ["Exportation", "Date et Heure de l'Export", new Date().toLocaleString("fr-FR"), "Horodatage précis de la génération de ce classeur Excel"]
+    ];
+    appendSheetWithAutoCols(wb, [headersParams, ...paramsRows], "Paramètres");
+
+    // -------------------------------------------------------------
+    // EXPORT FINAL VERS FICHIER .XLSX
+    // -------------------------------------------------------------
     const todayStr = new Date().toISOString().split('T')[0];
-    XLSX.writeFile(wb, `Donnees_Completes_Foyer_Rural_${todayStr}.xlsx`);
+    const filename = `Donnees_Completes_Foyer_Rural_${todayStr}.xlsx`;
+    XLSX.writeFile(wb, filename);
+
+    alert(`✅ Exportation Excel terminée avec succès !\n\nLe classeur complet comprend 18 onglets avec l'intégralité absolue de vos données :\n• Dépenses & Recettes (Comptabilité Générale, toutes périodes confondues)\n• Manifestations (Dépenses analytiques, Relèves des stands, Fonds de caisse, Sponsors et Bilans synthétiques)\n• Adhérents, Investissements, Stock & Buvette\n• Réservations Tennis, Matériel Partagé, Associations Partenaires\n• Notes & Réunions, Catégories Compta, Utilisateurs & Droits\n• Boîte à Idées et Paramètres & Configuration Générale.`);
 }
 
 // Drag & Drop handlers for Excel Drop Zone
@@ -8265,7 +8654,7 @@ function parseAndImportExcelFile(file) {
             const data = new Uint8Array(e.target.result);
             const workbook = XLSX.read(data, { type: 'array', cellDates: true });
 
-            let countTx = 0, countSkippedTx = 0, countAdh = 0, countMan = 0, countInv = 0;
+            let countTx = 0, countSkippedTx = 0, countAdh = 0, countMan = 0, countInv = 0, countManTx = 0, countProd = 0;
 
             workbook.SheetNames.forEach((sheetName, sheetIndex) => {
                 const sheet = workbook.Sheets[sheetName];
@@ -8279,8 +8668,215 @@ function parseAndImportExcelFile(file) {
                 // Helper to get category name safely
                 const getCatName = c => String(c ? (c.nom || c.libelle || "") : "").toLowerCase().trim();
 
-                // 1. Sheet: Transactions / Dépenses / Recettes
-                if (nameLower.includes("transaction") || nameLower.includes("compta") || nameLower.includes("dépense") || nameLower.includes("depense") || nameLower.includes("recette") || (sheetIndex === 0 && !nameLower.includes("adhérent") && !nameLower.includes("manifestation") && !nameLower.includes("invest"))) {
+                const isManifSubSheet = nameLower.includes("manif") || nameLower.includes("fête") || nameLower.includes("fete");
+
+                // --- A. Manifestation Sub-sheets ---
+                if (isManifSubSheet && (nameLower.includes("dépense") || nameLower.includes("depense"))) {
+                    // 1. Manifestation Expenses
+                    const manIdx = findColIndex(headers, ["manifestation", "événement", "evenement"], 0);
+                    const dateIdx = findColIndex(headers, ["date"], 1);
+                    const descIdx = findColIndex(headers, ["description", "objet", "libellé", "libelle"], 2);
+                    const montIdx = findColIndex(headers, ["montant", "total", "prix"], 3);
+                    const catIdx = findColIndex(headers, ["catégorie", "categorie"], 4);
+                    const payeAIdx = findColIndex(headers, ["bénéficiaire", "payé", "fournisseur"], 5);
+                    const moyenIdx = findColIndex(headers, ["moyen", "paiement", "mode"], 6);
+                    const statusIdx = findColIndex(headers, ["statut", "état", "etat"], 7);
+                    const commIdx = findColIndex(headers, ["commentaire", "détail", "detail"], 8);
+                    const txIdIdx = findColIndex(headers, ["transaction", "liée", "compta"], 9);
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0) continue;
+                        const manName = String(r[manIdx] || "").trim();
+                        const dateRaw = r[dateIdx];
+                        const desc = String(r[descIdx] || "").trim();
+                        const mont = parseExcelNumValue(r[montIdx]);
+                        if (!dateRaw && !desc && mont === 0) continue;
+
+                        const dateStr = parseExcelDateValue(dateRaw);
+                        let manId = "man-fete-rurale";
+                        if (manName) {
+                            const foundMan = (STATE.manifestations || []).find(m => (m.nom || "").toLowerCase() === manName.toLowerCase());
+                            if (foundMan) manId = foundMan.id;
+                        }
+
+                        const isDup = (STATE.feteRuraleExpenses || []).some(exp => 
+                            exp.manifestation_id === manId && exp.date === dateStr && Math.abs(Number(exp.montant) - mont) < 0.01 && (exp.description || "").trim().toLowerCase() === desc.toLowerCase()
+                        );
+                        if (!isDup) {
+                            const newExp = {
+                                id: "exp-" + Date.now() + Math.random().toString(36).substr(2, 4),
+                                manifestation_id: manId,
+                                date: dateStr,
+                                description: desc,
+                                montant: mont,
+                                categorie: String(r[catIdx] || "").trim(),
+                                paye_a: String(r[payeAIdx] || "").trim(),
+                                moyen_payement: String(r[moyenIdx] || "Espèces").trim(),
+                                paye: !String(r[statusIdx] || "Payé").toLowerCase().includes("attente"),
+                                commentaire: String(r[commIdx] || "").trim(),
+                                transaction_id: txIdIdx !== -1 ? String(r[txIdIdx] || "").trim() : ""
+                            };
+                            STATE.feteRuraleExpenses.push(newExp);
+                            if (isCloudDb()) {
+                                db.collection("fete_rurale_expenses").doc(newExp.id).set(newExp).catch(err => console.error(err));
+                            }
+                            countManTx++;
+                        }
+                    }
+                }
+                else if (isManifSubSheet && (nameLower.includes("recette") || nameLower.includes("relève") || nameLower.includes("releve"))) {
+                    // 2. Manifestation Receipts
+                    const manIdx = findColIndex(headers, ["manifestation"], 0);
+                    const standIdx = findColIndex(headers, ["stand", "poste", "caisse"], 1);
+                    const dateIdx = findColIndex(headers, ["date"], 2);
+                    const montIdx = findColIndex(headers, ["montant", "recette", "total"], 3);
+                    const commIdx = findColIndex(headers, ["commentaire", "détail", "detail", "comment"], 4);
+                    const txIdIdx = findColIndex(headers, ["transaction", "liée", "compta"], 5);
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0) continue;
+                        const manName = String(r[manIdx] || "").trim();
+                        const standName = String(r[standIdx] || "").trim();
+                        const dateRaw = r[dateIdx];
+                        const mont = parseExcelNumValue(r[montIdx]);
+                        if (!dateRaw && mont === 0) continue;
+
+                        const dateStr = parseExcelDateValue(dateRaw);
+                        let manId = "man-fete-rurale";
+                        if (manName) {
+                            const foundMan = (STATE.manifestations || []).find(m => (m.nom || "").toLowerCase() === manName.toLowerCase());
+                            if (foundMan) manId = foundMan.id;
+                        }
+
+                        let standId = "";
+                        if (standName) {
+                            let foundStand = (STATE.feteRuraleStands || []).find(s => (s.nom || "").toLowerCase() === standName.toLowerCase() && s.manifestation_id === manId);
+                            if (!foundStand) {
+                                foundStand = {
+                                    id: "std-" + Date.now() + Math.random().toString(36).substr(2, 4),
+                                    nom: standName,
+                                    fond_de_caisse: 0,
+                                    manifestation_id: manId
+                                };
+                                STATE.feteRuraleStands.push(foundStand);
+                                if (isCloudDb()) {
+                                    db.collection("fete_rurale_stands").doc(foundStand.id).set(foundStand).catch(err => console.error(err));
+                                }
+                            }
+                            standId = foundStand.id;
+                        }
+
+                        const isDup = (STATE.feteRuraleReceipts || []).some(rc => 
+                            rc.manifestation_id === manId && rc.stand_id === standId && rc.date === dateStr && Math.abs(Number(rc.montant) - mont) < 0.01
+                        );
+                        if (!isDup) {
+                            const newRec = {
+                                id: "rec-" + Date.now() + Math.random().toString(36).substr(2, 4),
+                                manifestation_id: manId,
+                                stand_id: standId,
+                                date: dateStr,
+                                montant: mont,
+                                comment: String(r[commIdx] || "").trim(),
+                                transaction_id: txIdIdx !== -1 ? String(r[txIdIdx] || "").trim() : ""
+                            };
+                            STATE.feteRuraleReceipts.push(newRec);
+                            if (isCloudDb()) {
+                                db.collection("fete_rurale_receipts").doc(newRec.id).set(newRec).catch(err => console.error(err));
+                            }
+                            countManTx++;
+                        }
+                    }
+                }
+                else if (isManifSubSheet && nameLower.includes("stand")) {
+                    // 3. Manifestation Stands
+                    const manIdx = findColIndex(headers, ["manifestation"], 0);
+                    const nomIdx = findColIndex(headers, ["stand", "nom"], 1);
+                    const fondIdx = findColIndex(headers, ["fond", "caisse"], 2);
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0) continue;
+                        const nom = String(r[nomIdx] || "").trim();
+                        if (!nom) continue;
+                        const manName = String(r[manIdx] || "").trim();
+                        let manId = "man-fete-rurale";
+                        if (manName) {
+                            const foundMan = (STATE.manifestations || []).find(m => (m.nom || "").toLowerCase() === manName.toLowerCase());
+                            if (foundMan) manId = foundMan.id;
+                        }
+                        const fond = parseExcelNumValue(r[fondIdx]);
+
+                        const existing = (STATE.feteRuraleStands || []).find(s => (s.nom || "").toLowerCase() === nom.toLowerCase() && s.manifestation_id === manId);
+                        if (existing) {
+                            if (fond > 0) existing.fond_de_caisse = fond;
+                            if (isCloudDb()) {
+                                db.collection("fete_rurale_stands").doc(existing.id).set(existing).catch(err => console.error(err));
+                            }
+                        } else {
+                            const newStd = {
+                                id: "std-" + Date.now() + Math.random().toString(36).substr(2, 4),
+                                nom,
+                                fond_de_caisse: fond,
+                                manifestation_id: manId
+                            };
+                            STATE.feteRuraleStands.push(newStd);
+                            if (isCloudDb()) {
+                                db.collection("fete_rurale_stands").doc(newStd.id).set(newStd).catch(err => console.error(err));
+                            }
+                        }
+                        countManTx++;
+                    }
+                }
+                else if (isManifSubSheet && (nameLower.includes("sponsor") || nameLower.includes("partenaire"))) {
+                    // 4. Manifestation Sponsors
+                    const manIdx = findColIndex(headers, ["manifestation"], 0);
+                    const entIdx = findColIndex(headers, ["entreprise", "partenaire", "nom"], 1);
+                    const contIdx = findColIndex(headers, ["contact"], 2);
+                    const suiviIdx = findColIndex(headers, ["suivi", "responsable"], 3);
+                    const montIdx = findColIndex(headers, ["montant", "sponsoring"], 4);
+                    const moyenIdx = findColIndex(headers, ["moyen", "paiement"], 5);
+                    const statusIdx = findColIndex(headers, ["statut", "payé"], 6);
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0) continue;
+                        const ent = String(r[entIdx] || "").trim();
+                        if (!ent) continue;
+                        const manName = String(r[manIdx] || "").trim();
+                        let manId = "man-fete-rurale";
+                        if (manName) {
+                            const foundMan = (STATE.manifestations || []).find(m => (m.nom || "").toLowerCase() === manName.toLowerCase());
+                            if (foundMan) manId = foundMan.id;
+                        }
+                        const mont = parseExcelNumValue(r[montIdx]);
+
+                        const isDup = (STATE.feteRuralePartners || []).some(p => 
+                            p.manifestation_id === manId && (p.entreprise || "").toLowerCase() === ent.toLowerCase() && Math.abs(Number(p.montant_sponsoring) - mont) < 0.01
+                        );
+                        if (!isDup) {
+                            const newPart = {
+                                id: "part-" + Date.now() + Math.random().toString(36).substr(2, 4),
+                                manifestation_id: manId,
+                                entreprise: ent,
+                                contact: String(r[contIdx] || "").trim(),
+                                suivi_par: String(r[suiviIdx] || "").trim(),
+                                montant_sponsoring: mont,
+                                moyen_payement: String(r[moyenIdx] || "Chèque").trim(),
+                                paye: !String(r[statusIdx] || "Payé").toLowerCase().includes("attente")
+                            };
+                            STATE.feteRuralePartners.push(newPart);
+                            if (isCloudDb()) {
+                                db.collection("fete_rurale_partners").doc(newPart.id).set(newPart).catch(err => console.error(err));
+                            }
+                            countManTx++;
+                        }
+                    }
+                }
+
+                // --- B. General Comptabilité Transactions (Dépenses / Recettes) ---
+                else if (nameLower.includes("transaction") || nameLower.includes("compta") || nameLower.includes("dépense") || nameLower.includes("depense") || nameLower.includes("recette") || (sheetIndex === 0 && !nameLower.includes("adhérent") && !nameLower.includes("manifestation") && !nameLower.includes("invest"))) {
                     let forcedType = "";
                     if (nameLower.includes("dépense") || nameLower.includes("depense")) forcedType = "Dépense";
                     else if (nameLower.includes("recette")) forcedType = "Recette";
@@ -8433,7 +9029,7 @@ function parseAndImportExcelFile(file) {
                     }
                 }
 
-                // 2. Sheet: Adhérents
+                // --- C. Adhérents ---
                 else if (nameLower.includes("adhérent") || nameLower.includes("adherant") || nameLower.includes("adherent") || nameLower.includes("membre")) {
                     const nomIdx = findColIndex(headers, ["nom"], 0);
                     const prenomIdx = findColIndex(headers, ["prénom", "prenom"], 1);
@@ -8495,7 +9091,7 @@ function parseAndImportExcelFile(file) {
                     }
                 }
 
-                // 3. Sheet: Manifestations
+                // --- D. Manifestations ---
                 else if (nameLower.includes("manifestation") || nameLower.includes("événement") || nameLower.includes("fête") || nameLower.includes("event")) {
                     const nomIdx = findColIndex(headers, ["nom", "événement", "evenement", "manifestation"], 0);
                     const debIdx = findColIndex(headers, ["début", "debut", "start"], 1);
@@ -8539,7 +9135,7 @@ function parseAndImportExcelFile(file) {
                     }
                 }
 
-                // 4. Sheet: Investissements
+                // --- E. Investissements ---
                 else if (nameLower.includes("invest") || nameLower.includes("matériel") || nameLower.includes("équipement")) {
                     const libIdx = findColIndex(headers, ["libellé", "libelle", "matériel", "materiel", "nom"], 0);
                     const dateIdx = findColIndex(headers, ["acquisition", "date", "achat"], 1);
@@ -8578,6 +9174,97 @@ function parseAndImportExcelFile(file) {
                         countInv++;
                     }
                 }
+
+                // --- F. Stock & Buvette (Produits) ---
+                else if (nameLower.includes("stock") || nameLower.includes("produit") || nameLower.includes("buvette")) {
+                    const nomIdx = findColIndex(headers, ["article", "boisson", "nom", "produit"], 0);
+                    const catIdx = findColIndex(headers, ["catégorie", "categorie"], 1);
+                    const prixIdx = findColIndex(headers, ["prix", "vente", "unitaire"], 2);
+                    const qteIdx = findColIndex(headers, ["quantité", "quantite", "stock"], 3);
+                    const uniteIdx = findColIndex(headers, ["unité", "unite"], 4);
+                    const contIdx = findColIndex(headers, ["contenance"], 5);
+                    const seuilIdx = findColIndex(headers, ["seuil", "alerte"], 6);
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0) continue;
+                        const nom = String(r[nomIdx] || "").trim();
+                        if (!nom) continue;
+                        const catStock = String(r[catIdx] || "Boissons").trim();
+                        const prix = parseExcelNumValue(r[prixIdx]);
+                        const qte = parseExcelNumValue(r[qteIdx]);
+                        const unite = String(r[uniteIdx] || "bouteille").trim();
+                        const cont = String(r[contIdx] || "").trim();
+                        const seuil = parseExcelNumValue(r[seuilIdx]) || 5;
+
+                        const existing = (STATE.produits || []).find(p => (p.nom_boisson || "").toLowerCase() === nom.toLowerCase());
+                        if (existing) {
+                            existing.prix = prix || existing.prix;
+                            existing.quantite_stock = qte;
+                            existing.seuil_alerte = seuil;
+                            if (catStock) existing.categorie_stock = catStock;
+                            if (isCloudDb()) {
+                                db.collection("produits").doc(existing.id).set(existing).catch(err => console.error(err));
+                            }
+                        } else {
+                            const newProd = {
+                                id: "prod-" + Date.now() + Math.random().toString(36).substr(2, 4),
+                                nom_boisson: nom,
+                                categorie_stock: catStock,
+                                prix,
+                                quantite_stock: qte,
+                                unite,
+                                contenance: cont,
+                                seuil_alerte: seuil
+                            };
+                            STATE.produits.push(newProd);
+                            if (isCloudDb()) {
+                                db.collection("produits").doc(newProd.id).set(newProd).catch(err => console.error(err));
+                            }
+                        }
+                        countProd++;
+                    }
+                }
+
+                // --- G. Paramètres & Configuration ---
+                else if (nameLower.includes("paramètre") || nameLower.includes("parametre") || nameLower.includes("configuration")) {
+                    const keyIdx = findColIndex(headers, ["paramètre", "parametre", "clé", "cle", "intitulé"], 1);
+                    const valIdx = findColIndex(headers, ["valeur"], 2);
+
+                    let emitter = typeof getEmitterInfo === 'function' ? { ...getEmitterInfo() } : {};
+                    let emitterChanged = false;
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (!r || r.length === 0) continue;
+                        const key = String(r[keyIdx] || "").toLowerCase().trim();
+                        const val = String(r[valIdx] || "").trim();
+                        if (!key || !val) continue;
+
+                        if (key.includes("nom de l'association") || key === "nom") { emitter.nom = val; emitterChanged = true; }
+                        else if (key.includes("statut juridique") || key === "status") { emitter.status = val; emitterChanged = true; }
+                        else if (key.includes("adresse")) { emitter.adresse = val; emitterChanged = true; }
+                        else if (key.includes("email")) { emitter.email = val; emitterChanged = true; }
+                        else if (key.includes("téléphone") || key.includes("telephone")) { emitter.phone = val; emitterChanged = true; }
+                        else if (key.includes("siret")) { emitter.siret = val; emitterChanged = true; }
+                        else if (key.includes("iban")) { emitter.iban = val; emitterChanged = true; }
+                        else if (key.includes("cotisation")) {
+                            const numVal = parseExcelNumValue(val);
+                            if (numVal > 0 && typeof saveCotisationAmountSetting === 'function') {
+                                saveCotisationAmountSetting(numVal);
+                            }
+                        }
+                    }
+
+                    if (emitterChanged) {
+                        STATE.emitterInfo = emitter;
+                        localStorage.setItem("foyer_emitter_info", JSON.stringify(emitter));
+                        if (isCloudDb()) {
+                            db.collection("settings").doc("emitter").set(emitter).catch(err => console.error(err));
+                        }
+                        if (typeof initEmitterSettings === 'function') initEmitterSettings();
+                    }
+                }
             });
 
             if (dbMode === 'local') {
@@ -8586,7 +9273,7 @@ function parseAndImportExcelFile(file) {
 
             refreshAllViews();
 
-            alert(`✅ Importation Excel terminée avec succès !\n\nRécapitulatif des données importées :\n• ${countTx} nouvelles transactions comptables (${countSkippedTx} ignorées car déjà existantes)\n• ${countAdh} adhérents importés/mis à jour\n• ${countMan} manifestations importées/mises à jour\n• ${countInv} investissements importés/mis à jour`);
+            alert(`✅ Importation Excel terminée avec succès !\n\nRécapitulatif des données importées :\n• ${countTx} transactions comptables (${countSkippedTx} ignorées car déjà existantes)\n• ${countManTx} écritures de manifestations (dépenses, relèves, stands, sponsors)\n• ${countAdh} adhérents importés/mis à jour\n• ${countMan} manifestations importées/mises à jour\n• ${countInv} investissements importés/mis à jour\n• ${countProd} produits de stock/buvette`);
         } catch(err) {
             console.error("Erreur d'importation Excel:", err);
             alert("Erreur lors de la lecture du fichier Excel : " + err.message);

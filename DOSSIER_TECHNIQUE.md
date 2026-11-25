@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.12`** (datée du *24 novembre 2026*).
+- **Version actuelle** : **`v8.13`** (datée du *25 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -150,6 +150,28 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
 ### D. Périodes & Exercices Associatifs
 - Les exercices comptables courent du **1er octobre au 30 septembre** (ex : `2025 / 2026`, `2026 / 2027`).
 - La fonction `isDateInPeriod(dateStr, periodStr)` filtre systématiquement les écritures selon la période active sélectionnée.
+
+### E. Exportation Exhaustive Excel (.xlsx) (depuis v8.13)
+- L'export Excel (`exportFullDatabaseToExcel()`) génère un classeur structuré multi-onglets contenant 100% des données réelles de l'association sur **18 onglets complets** :
+  1. `Dépenses` : Toutes les dépenses comptables de l'histoire du Foyer (tous exercices, sans filtre de période).
+  2. `Recettes` : Toutes les recettes comptables de l'histoire du Foyer (tous exercices).
+  3. `Manif - Dépenses` : Dépenses analytiques détaillées de toutes les manifestations.
+  4. `Manif - Recettes` : Relèves et recettes de caisse de tous les stands des événements.
+  5. `Manif - Stands` : Tous les stands et leurs fonds de caisse initiaux.
+  6. `Manif - Sponsors` : Tous les partenaires et sponsors financiers des événements.
+  7. `Manifestations` : Liste des événements avec dates, budgets, totaux réalisés et bilans nets unifiés.
+  8. `Adhérents` : Membres, coordonnées complètes, sections et statut des cotisations.
+  9. `Investissements` : Matériel durable, dates d'acquisition, amortissements annuels et valeurs résiduelles.
+  10. `Stock & Buvette` : Produits, unités, contenances, quantités en stock, alertes et valorisation financière.
+  11. `Réservations Tennis` : Planning complet des réservations des courts.
+  12. `Équipements Partagés` : Liste du matériel partagé et associations partenaires associées.
+  13. `Assoc Partenaires` : Coordonnées, contacts et SIRET des associations partenaires.
+  14. `Notes & Réunions` : Comptes-rendus de réunions et pense-bêtes.
+  15. `Catégories Compta` : Nomenclature comptable et rubriques analytiques.
+  16. `Utilisateurs & Droits` : Profils d'utilisateurs et permissions d'accès.
+  17. `Boîte à Idées` : Demandes d'évolutions et statuts.
+  18. `Paramètres` : Coordonnées complètes de l'association (émetteur factures, SIRET, IBAN/BIC, cotisation standard, configuration logo et système).
+- Ajustement automatique des largeurs de colonnes (`autoFitExcelColumns`) sur tous les onglets pour une lisibilité optimale dans Microsoft Excel, Google Sheets et LibreOffice Calc. Boutons d'export direct accessibles depuis les Paramètres, la Comptabilité, le Bilan Annuel et les Manifestations.
 
 ---
 
