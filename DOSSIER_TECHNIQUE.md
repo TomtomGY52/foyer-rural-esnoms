@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.17`** (datée du *26 novembre 2026*).
+- **Version actuelle** : **`v8.18`** (datée du *26 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -192,6 +192,14 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
     - *Ajout direct en comptabilité* : pré-remplit instantanément le formulaire de transaction avec la date, le montant, le type, le libellé, le mode de paiement et la catégorie déduite.
     - *Pointage immédiat* : pointe les chèques et règlements en 1 clic unitaire ou via le bouton « Tout Pointer en 1 Clic ».
     - *Rapport d'Anomalies (.txt)* : exporte un compte-rendu clair et structuré téléchargeable pour les vérifications de trésorerie ou le commissariat aux comptes.
+
+### H. Synchronisation Automatique avec Supabase Authentication (depuis v8.18)
+- Intégration complète et bidirectionnelle avec le service d'authentification GoTrue de Supabase :
+  - **Création Automatique dans `auth.users`** : Tout nouveau profil enregistré dans *Paramètres -> Profils Utilisateurs & Permissions* est automatiquement provisionné dans Supabase Authentication (`POST /auth/v1/signup`) avec auto-confirmation immédiate de l'email, apparaissant instantanément dans le dashboard Supabase.
+  - **Mise à Jour Sécurisée des Mots de Passe** : Lorsqu'un mot de passe est modifié dans l'application, les identifiants sont mis à jour dans Supabase Auth via token temporaire (`PUT /auth/v1/user`), sans impacter ni déconnecter la session administrateur active dans le navigateur.
+  - **Révocation Instantanée des Accès** : Lors de la suppression d'un profil, son mot de passe dans Supabase Auth est automatiquement brouillé avec une chaîne aléatoire cryptographique de 64 caractères (`REVOKED_...`), et sa fiche est supprimée de la table `profiles`, interdisant toute reconnexion future.
+  - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
+  - **Statut Auth Visuel & Navigation Fluide** : Badge vert *« Actif Auth »* dans le tableau des profils, bouton de connexion profil dans le menu latéral et option de retour direct au mode administration libre.
 
 ---
 

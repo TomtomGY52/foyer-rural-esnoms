@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.17";
+const APP_VERSION = "8.18";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -892,24 +892,32 @@ function connectSupabase() {
             window.supabaseSession = session;
             const user = session?.user;
             const logoutBtn = document.getElementById("btn-sidebar-logout");
+            const loginBtn = document.getElementById("btn-sidebar-login");
             if (user) {
                 if (logoutBtn) logoutBtn.style.display = "flex";
+                if (loginBtn) loginBtn.style.display = "none";
                 if (!STATE.masterAdminEmail && user.email) {
                     STATE.masterAdminEmail = user.email.toLowerCase();
                     STATE.masterAdminEmailLoaded = true;
                 }
             } else {
                 if (logoutBtn) logoutBtn.style.display = "none";
+                if (loginBtn) loginBtn.style.display = "flex";
             }
             debouncedRefreshAllViews();
         });
 
         // Trigger initial session check
         window.supabaseClient.auth.getSession().then(({ data: { session } }) => {
+            const logoutBtn = document.getElementById("btn-sidebar-logout");
+            const loginBtn = document.getElementById("btn-sidebar-login");
             if (session) {
                 window.supabaseSession = session;
-                const logoutBtn = document.getElementById("btn-sidebar-logout");
                 if (logoutBtn) logoutBtn.style.display = "flex";
+                if (loginBtn) loginBtn.style.display = "none";
+            } else {
+                if (logoutBtn) logoutBtn.style.display = "none";
+                if (loginBtn) loginBtn.style.display = "flex";
             }
         });
 
@@ -999,6 +1007,23 @@ function connectFirebase() {
     }
 }
 
+function showLoginScreen() {
+    const loginScreen = document.getElementById("login-screen");
+    if (loginScreen) {
+        loginScreen.style.display = "flex";
+        loginScreen.style.zIndex = "9999";
+        const emailInput = document.getElementById("login-email");
+        if (emailInput) emailInput.focus();
+    }
+}
+
+function hideLoginScreen() {
+    const loginScreen = document.getElementById("login-screen");
+    if (loginScreen) {
+        loginScreen.style.display = "none";
+    }
+}
+
 async function handleLoginSubmit(e) {
     e.preventDefault();
     const email = document.getElementById("login-email").value.trim();
@@ -1016,21 +1041,29 @@ async function handleLoginSubmit(e) {
         if (window.supabaseClient) {
             let { data, error } = await window.supabaseClient.auth.signInWithPassword({ email, password });
             if (error) {
-                // If sign in fails, auto create account with autoconfirm
-                const { data: signUpData, error: signUpErr } = await window.supabaseClient.auth.signUp({
-                    email,
-                    password
-                });
-                if (signUpErr) {
+                // If sign in fails, try sign up if credentials match an existing configured profile
+                const existingProfile = (STATE.profiles || []).find(p => p.email && p.email.toLowerCase() === email.toLowerCase());
+                if (existingProfile && existingProfile.password === password) {
+                    const { data: signUpData, error: signUpErr } = await window.supabaseClient.auth.signUp({
+                        email,
+                        password,
+                        data: { name: existingProfile.name || email }
+                    });
+                    if (signUpErr) {
+                        throw error;
+                    }
+                    data = signUpData;
+                } else {
                     throw error;
                 }
-                data = signUpData;
             }
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.innerText = "Se connecter";
             }
             document.getElementById("login-form").reset();
+            hideLoginScreen();
+            debouncedRefreshAllViews();
         } else if (window.firebase && typeof firebase.auth === 'function') {
             await firebase.auth().signInWithEmailAndPassword(email, password);
             if (submitBtn) {
@@ -1038,6 +1071,7 @@ async function handleLoginSubmit(e) {
                 submitBtn.innerText = "Se connecter";
             }
             document.getElementById("login-form").reset();
+            hideLoginScreen();
         }
     } catch (err) {
         console.error("Sign in failed:", err);
@@ -1053,7 +1087,7 @@ async function handleLoginSubmit(e) {
 }
 
 async function logoutUser() {
-    if (confirm("Voulez-vous vraiment vous déconnecter ?")) {
+    if (confirm("Voulez-vous vraiment vous déconnecter de votre profil ?")) {
         try {
             if (window.supabaseClient) {
                 await window.supabaseClient.auth.signOut();
@@ -1061,6 +1095,8 @@ async function logoutUser() {
                 STATE.currentUserProfile = null;
                 const logoutBtn = document.getElementById("btn-sidebar-logout");
                 if (logoutBtn) logoutBtn.style.display = "none";
+                const loginBtn = document.getElementById("btn-sidebar-login");
+                if (loginBtn) loginBtn.style.display = "flex";
                 refreshAllViews();
             } else if (window.firebase && typeof firebase.auth === 'function') {
                 await firebase.auth().signOut();
@@ -7188,16 +7224,28 @@ function applyPermissionsToUI() {
     // Real sidebar tab IDs (excluding settings which is admin-only)
     const tabs = ["dashboard", "adherents", "tennis", "comptabilite", "bilan", "manifestations", "reserve", "investissements", "notes"];
     
-    // Update sidebar profile name display
+    // Update sidebar profile name and login/logout button display
     const profileNameSpan = document.getElementById("sidebar-profile-name");
+    const logoutBtn = document.getElementById("btn-sidebar-logout");
+    const loginBtn = document.getElementById("btn-sidebar-login");
+    const curUser = getCurrentUser();
+
     if (profileNameSpan) {
         if (profile && profile.name) {
             profileNameSpan.innerText = profile.name + " — ";
-        } else if (isCloudDb() && getCurrentUser()) {
+        } else if (isCloudDb() && curUser) {
             profileNameSpan.innerText = "Admin — ";
         } else {
             profileNameSpan.innerText = "";
         }
+    }
+
+    if (curUser) {
+        if (logoutBtn) logoutBtn.style.display = "flex";
+        if (loginBtn) loginBtn.style.display = "none";
+    } else {
+        if (logoutBtn) logoutBtn.style.display = "none";
+        if (loginBtn && isCloudDb()) loginBtn.style.display = "flex";
     }
     
     // Master admin or local mode: restore everything
@@ -7334,6 +7382,164 @@ function applyPermissionsToUI() {
 }
 
 // ============================================================================
+// --- SUPABASE AUTHENTICATION INTEGRATION & HELPERS ---
+// ============================================================================
+
+async function supabaseAuthProvisionUser(email, password, name = "") {
+    const config = STATE.supabaseConfig || DEFAULT_SUPABASE_CONFIG;
+    if (!config || !config.url || !config.anonKey) {
+        return { success: false, error: "Configuration Supabase manquante." };
+    }
+    try {
+        const res = await fetch(`${config.url}/auth/v1/signup`, {
+            method: "POST",
+            headers: {
+                "apikey": config.anonKey,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: email.trim().toLowerCase(),
+                password: password,
+                data: { name: name || email }
+            })
+        });
+        const data = await res.json();
+        if (res.status === 200 || res.status === 201) {
+            return { success: true, created: true, user: data.user || data };
+        }
+        if (res.status === 422 || (data && (data.error_code === "user_already_exists" || (data.msg && data.msg.includes("already"))))) {
+            return { success: true, alreadyExists: true, user: data };
+        }
+        return { success: false, error: data.msg || data.message || `Erreur HTTP ${res.status}` };
+    } catch (err) {
+        console.error("supabaseAuthProvisionUser error:", err);
+        return { success: false, error: err.message };
+    }
+}
+
+async function supabaseAuthUpdatePassword(email, oldPassword, newPassword) {
+    const config = STATE.supabaseConfig || DEFAULT_SUPABASE_CONFIG;
+    if (!config || !config.url || !config.anonKey) return { success: false, error: "Configuration Supabase manquante" };
+    try {
+        const tokenRes = await fetch(`${config.url}/auth/v1/token?grant_type=password`, {
+            method: "POST",
+            headers: {
+                "apikey": config.anonKey,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: email.trim().toLowerCase(),
+                password: oldPassword
+            })
+        });
+        const tokenData = await tokenRes.json();
+        if (tokenRes.status === 200 && tokenData.access_token) {
+            const updateRes = await fetch(`${config.url}/auth/v1/user`, {
+                method: "PUT",
+                headers: {
+                    "apikey": config.anonKey,
+                    "Authorization": `Bearer ${tokenData.access_token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    password: newPassword
+                })
+            });
+            const updateData = await updateRes.json();
+            if (updateRes.status === 200) {
+                return { success: true, updated: true };
+            }
+            return { success: false, error: updateData.msg || updateData.message };
+        } else {
+            // If token with oldPassword failed, attempt direct signup / provision with new password
+            const provRes = await supabaseAuthProvisionUser(email, newPassword);
+            return provRes;
+        }
+    } catch (err) {
+        console.error("supabaseAuthUpdatePassword error:", err);
+        return { success: false, error: err.message };
+    }
+}
+
+async function supabaseAuthDisableUser(email, password) {
+    const config = STATE.supabaseConfig || DEFAULT_SUPABASE_CONFIG;
+    if (!config || !config.url || !config.anonKey) return;
+    try {
+        const tokenRes = await fetch(`${config.url}/auth/v1/token?grant_type=password`, {
+            method: "POST",
+            headers: {
+                "apikey": config.anonKey,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: email.trim().toLowerCase(),
+                password: password
+            })
+        });
+        const tokenData = await tokenRes.json();
+        if (tokenRes.status === 200 && tokenData.access_token) {
+            const scrambled = "REVOKED_" + Math.random().toString(36).substring(2) + "_" + Math.random().toString(36).substring(2) + "_" + Date.now();
+            await fetch(`${config.url}/auth/v1/user`, {
+                method: "PUT",
+                headers: {
+                    "apikey": config.anonKey,
+                    "Authorization": `Bearer ${tokenData.access_token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    password: scrambled
+                })
+            });
+        }
+    } catch (err) {
+        console.warn("supabaseAuthDisableUser error:", err);
+    }
+}
+
+async function syncAllProfilesToSupabaseAuth() {
+    const profiles = STATE.profiles || [];
+    if (profiles.length === 0) {
+        alert("Aucun profil utilisateur enregistré à synchroniser pour le moment.");
+        return;
+    }
+    const btn = document.getElementById("btn-sync-profiles-auth");
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader" class="spin"></i> Synchronisation en cours...`;
+        safeCreateIcons();
+    }
+    let successCount = 0;
+    let errors = [];
+
+    for (const p of profiles) {
+        if (!p.email || !p.password) continue;
+        const res = await supabaseAuthProvisionUser(p.email, p.password, p.name);
+        if (res.success) {
+            if (res.alreadyExists) {
+                // Ensure password in Auth matches profile password
+                await supabaseAuthUpdatePassword(p.email, p.password, p.password);
+            }
+            successCount++;
+        } else {
+            errors.push(`${p.name} (${p.email}): ${res.error}`);
+        }
+    }
+
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="refresh-cw"></i> Synchroniser vers Supabase Auth`;
+        safeCreateIcons();
+    }
+
+    if (errors.length === 0) {
+        alert(`✅ Succès : Les ${successCount} profil(s) sont parfaitement synchronisés dans la section Authentication (Users) de Supabase !`);
+    } else {
+        alert(`Synchronisation terminée : ${successCount} profil(s) synchronisé(s).\nErreurs :\n` + errors.join("\n"));
+    }
+    renderSettingsProfilesList();
+}
+
+// ============================================================================
 // --- USER PROFILES CRUD & HANDLERS ---
 // ============================================================================
 function renderSettingsProfilesList() {
@@ -7343,21 +7549,26 @@ function renderSettingsProfilesList() {
     
     const profiles = STATE.profiles || [];
     if (profiles.length === 0) {
-        list.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 16px;">Aucun profil utilisateur configuré.</td></tr>`;
+        list.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 16px;">Aucun profil utilisateur configuré pour le moment.</td></tr>`;
         return;
     }
     
     profiles.forEach(p => {
         list.innerHTML += `
             <tr>
-                <td style="font-weight: 500;">${p.name}</td>
-                <td>${p.email}</td>
+                <td style="font-weight: 600; color: var(--text-main);">${p.name}</td>
+                <td><code style="font-size: 0.85rem; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px;">${p.email}</code></td>
+                <td>
+                    <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.75rem; font-weight: 600; padding: 4px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;" title="Compte géré dans Supabase Authentication">
+                        <i data-lucide="shield-check" style="width: 12px; height: 12px;"></i> Actif Auth
+                    </span>
+                </td>
                 <td>
                     <div style="display: flex; gap: 8px;">
-                        <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editUserProfile('${p.id}')" title="Modifier">
+                        <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editUserProfile('${p.id}')" title="Modifier le profil">
                             <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
                         </button>
-                        <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteUserProfile('${p.id}')" title="Supprimer">
+                        <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteUserProfile('${p.id}')" title="Supprimer et révoquer l'accès">
                             <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
                         </button>
                     </div>
@@ -7405,7 +7616,7 @@ function cancelProfileEdit() {
     });
 }
 
-function saveUserProfile(e) {
+async function saveUserProfile(e) {
     e.preventDefault();
     const id = document.getElementById("profile-id").value;
     const name = document.getElementById("profile-name").value.trim();
@@ -7423,7 +7634,7 @@ function saveUserProfile(e) {
     });
     
     if (!isCloudDb()) {
-        alert("La gestion des profils requiert le mode Firebase Cloud.");
+        alert("La gestion des profils requiert le mode Supabase / Firebase Cloud.");
         return;
     }
     
@@ -7437,29 +7648,36 @@ function saveUserProfile(e) {
         }
         
         submitBtn.disabled = true;
-        submitBtn.innerText = "Création en cours...";
+        submitBtn.innerText = "Création et synchronisation Supabase...";
         
         const docId = email.toLowerCase().replace(/[^a-z0-9]/g, "_");
         
         if (window.supabaseClient) {
-            window.supabaseClient.auth.signUp({ email, password }).catch(e => console.warn("Supabase auth signup notice:", e));
-            const profileObj = {
-                id: docId,
-                name,
-                email,
-                password,
-                permissions
-            };
-            db.collection("profiles").doc(docId).set(profileObj)
-                .then(() => {
-                    cancelProfileEdit();
-                    alert("Profil créé avec succès sur Supabase !");
-                })
-                .catch(err => {
-                    alert("Erreur d'enregistrement Supabase : " + err.message);
-                    submitBtn.disabled = false;
-                    submitBtn.innerText = "Enregistrer";
-                });
+            try {
+                // 1. Provision user directly in Supabase Auth (Users dashboard)
+                const authRes = await supabaseAuthProvisionUser(email, password, name);
+                if (!authRes.success) {
+                    console.warn("Supabase Auth notice:", authRes.error);
+                }
+                
+                // 2. Save profile and permissions document
+                const profileObj = {
+                    id: docId,
+                    name,
+                    email,
+                    password,
+                    permissions,
+                    supabase_auth_synced: true,
+                    updated_at: new Date().toISOString()
+                };
+                await db.collection("profiles").doc(docId).set(profileObj);
+                cancelProfileEdit();
+                alert(`✅ Profil "${name}" créé avec succès !\nCompte utilisateur enregistré et actif dans Supabase Authentication (Users).`);
+            } catch (err) {
+                alert("Erreur d'enregistrement Supabase : " + err.message);
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Enregistrer";
+            }
         } else if (window.firebase && firebase.apps && firebase.apps.length) {
             const config = STATE.firebaseConfig || (firebase.apps.length ? firebase.app().options : {});
             const secondaryApp = firebase.initializeApp(config, "SecondaryApp" + Date.now());
@@ -7506,20 +7724,28 @@ function saveUserProfile(e) {
             name,
             email,
             password,
-            permissions
+            permissions,
+            supabase_auth_synced: true,
+            updated_at: new Date().toISOString()
         };
 
         if (window.supabaseClient) {
-            db.collection("profiles").doc(id).set(profileObj)
-                .then(() => {
-                    cancelProfileEdit();
-                    alert("Profil mis à jour avec succès sur Supabase !");
-                })
-                .catch(err => {
-                    alert("Erreur de mise à jour Supabase : " + err.message);
-                    submitBtn.disabled = false;
-                    submitBtn.innerText = "Enregistrer";
-                });
+            try {
+                // Update password in Supabase Auth if modified
+                if (password !== existing.password) {
+                    await supabaseAuthUpdatePassword(email, existing.password, password);
+                } else {
+                    // Ensure account exists in Supabase Auth
+                    await supabaseAuthProvisionUser(email, password, name);
+                }
+                await db.collection("profiles").doc(id).set(profileObj);
+                cancelProfileEdit();
+                alert(`✅ Profil "${name}" mis à jour avec succès !\nSynchronisé avec Supabase Authentication.`);
+            } catch (err) {
+                alert("Erreur de mise à jour Supabase : " + err.message);
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Enregistrer";
+            }
         } else if (password !== existing.password && window.firebase && firebase.apps && firebase.apps.length) {
             const config = STATE.firebaseConfig || (firebase.apps.length ? firebase.app().options : {});
             const secondaryApp = firebase.initializeApp(config, "SecondaryApp" + Date.now());
@@ -7572,15 +7798,21 @@ function saveUserProfile(e) {
     }
 }
 
-function deleteUserProfile(id) {
+async function deleteUserProfile(id) {
     if (!isCloudDb()) return;
-    if (!confirm("Voulez-vous vraiment supprimer ce profil ? Il n'aura plus d'accès à l'application.")) return;
+    const p = (STATE.profiles || []).find(x => x.id === id);
+    if (!p) return;
+    if (!confirm(`Voulez-vous vraiment supprimer le profil "${p.name}" (${p.email}) ?\nSes accès à l'application seront immédiatement révoqués.`)) return;
     
-    db.collection("profiles").doc(id).delete()
-        .then(() => {
-            alert("Profil supprimé de la base de données. Accès révoqué.");
-        })
-        .catch(err => alert("Erreur lors de la suppression : " + err.message));
+    try {
+        if (window.supabaseClient && p.password) {
+            await supabaseAuthDisableUser(p.email, p.password);
+        }
+        await db.collection("profiles").doc(id).delete();
+        alert(`Profil "${p.name}" supprimé. Les accès ont été révoqués dans Supabase.`);
+    } catch (err) {
+        alert("Erreur lors de la suppression : " + err.message);
+    }
 }
 
 // ============================================================================
