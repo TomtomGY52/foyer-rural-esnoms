@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.15";
+const APP_VERSION = "8.16";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -10,6 +10,16 @@ function safeCreateIcons() {
             console.warn("Lucide createIcons warning:", e);
         }
     }
+}
+
+// --- Bank Reconciliation Status Helper ---
+function isTransactionRapproche(t) {
+    if (!t) return false;
+    if (t.rapproche || t.statut === "Rapproché" || t.statut === "rapproche") return true;
+    if (typeof BANK_RECON_STATE !== 'undefined' && BANK_RECON_STATE && BANK_RECON_STATE.active && BANK_RECON_STATE.matched) {
+        return BANK_RECON_STATE.matched.some(m => m.tx && m.tx.id === t.id && m.status === "OK");
+    }
+    return false;
 }
 
 // --- Payment Info Packing & Normalization Helpers ---
@@ -2339,6 +2349,11 @@ function renderGeneralExpensesList() {
 
         const cleanDesc = (t.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
 
+        let rapBadge = "";
+        if (isTransactionRapproche(t)) {
+            rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleTransactionRapproche('${t.id}', event)" title="Transaction rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
+        }
+
         listBody.innerHTML += `
             <tr>
                 <td>${dateStr}</td>
@@ -2346,9 +2361,12 @@ function renderGeneralExpensesList() {
                 <td style="font-weight: 500;">${cleanDesc}${manifBadge}${eqBadge}${chequeBadge}${moyenInfoBadge}${reserveBadge}</td>
                 <td style="font-weight: 600; text-align: right; ${amountStyle}">${amountStr}</td>
                 <td>
-                    <span class="badge ${payeBadgeClass}" style="cursor: pointer;" onclick="toggleTransactionPaid('${t.id}')" title="Changer statut de paiement">
-                        ${payeLabel}
-                    </span>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span class="badge ${payeBadgeClass}" style="cursor: pointer;" onclick="toggleTransactionPaid('${t.id}')" title="Changer statut de paiement">
+                            ${payeLabel}
+                        </span>
+                        ${rapBadge}
+                    </div>
                 </td>
                 <td>
                     <div style="display: flex; gap: 8px;">
@@ -2464,6 +2482,11 @@ function renderGeneralReceiptsList() {
             moyenInfoBadge = `<span class="badge" style="background: rgba(100, 116, 139, 0.12); color: var(--text-muted); border: 1px solid rgba(100, 116, 139, 0.25); margin-left: 6px; font-size: 0.75rem; font-weight: 500;" title="Info paiement : ${info.replace(/"/g, '&quot;')}"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 2px;"></i> ${info}</span>`;
         }
 
+        let rapBadge = "";
+        if (isTransactionRapproche(t)) {
+            rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleTransactionRapproche('${t.id}', event)" title="Transaction rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
+        }
+
         listBody.innerHTML += `
             <tr>
                 <td>${dateStr}</td>
@@ -2471,9 +2494,12 @@ function renderGeneralReceiptsList() {
                 <td style="font-weight: 500;">${t.description}${manifBadge}${eqBadge}${chequeBadge}${moyenInfoBadge}</td>
                 <td style="font-weight: 600; text-align: right; color: var(--secondary);">${Number(t.montant).toFixed(2)} €</td>
                 <td>
-                    <span class="badge ${payeBadgeClass}" style="cursor: pointer;" onclick="toggleTransactionPaid('${t.id}')" title="Changer statut de paiement">
-                        ${payeLabel}
-                    </span>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span class="badge ${payeBadgeClass}" style="cursor: pointer;" onclick="toggleTransactionPaid('${t.id}')" title="Changer statut de paiement">
+                            ${payeLabel}
+                        </span>
+                        ${rapBadge}
+                    </div>
                 </td>
                 <td>
                     <div style="display: flex; gap: 8px;">
@@ -2537,6 +2563,7 @@ function saveTransaction(e) {
     const num_cheque = document.getElementById("transaction-num-cheque") ? document.getElementById("transaction-num-cheque").value.trim() : "";
     const cheque_encaisse = document.getElementById("transaction-cheque-encaisse") ? document.getElementById("transaction-cheque-encaisse").checked : false;
     const moyen_payement_info = document.getElementById("transaction-moyen-info") ? document.getElementById("transaction-moyen-info").value.trim() : "";
+    const isRapproche = document.getElementById("transaction-rapproche") ? document.getElementById("transaction-rapproche").checked : false;
 
     // Si dépense imputée à une manifestation, comptabilisée en négatif (déduction des dépenses générales)
     if (type_flux === "Dépense" && manifestation_id) {
@@ -2552,7 +2579,9 @@ function saveTransaction(e) {
         prix, quantite, montant, paye, description,
         adherent_id, manifestation_id, investissement_id, produit_id, equipement_id,
         num_cheque, cheque_encaisse,
-        moyen_payement_info, num_recu: moyen_payement_info
+        moyen_payement_info, num_recu: moyen_payement_info,
+        rapproche: isRapproche,
+        statut: isRapproche ? "Rapproché" : (paye ? "Payé" : "En attente")
     };
 
     const syncLinkedFeteExpense = (txId) => {
@@ -2664,6 +2693,9 @@ function editTransaction(id) {
     document.getElementById("transaction-quantite").value = t.quantite || 1;
     document.getElementById("transaction-montant").value = Math.abs(t.montant || 0);
     document.getElementById("transaction-paye").checked = t.paye;
+    if (document.getElementById("transaction-rapproche")) {
+        document.getElementById("transaction-rapproche").checked = isTransactionRapproche(t);
+    }
     document.getElementById("transaction-desc").value = (t.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
     
     if (document.getElementById("transaction-num-cheque")) {
@@ -3278,6 +3310,9 @@ function openTransactionModalWithManifestation(manifestationId) {
     document.getElementById("transaction-prix").value = "";
     document.getElementById("transaction-montant").value = "";
     document.getElementById("transaction-paye").checked = true;
+    if (document.getElementById("transaction-rapproche")) {
+        document.getElementById("transaction-rapproche").checked = false;
+    }
     
     // 4. Pre-select manifestation
     document.getElementById("transaction-manifestation").value = manifestationId;
@@ -5092,6 +5127,12 @@ function openNewTransactionModal(fixedType = "Dépense") {
     document.getElementById("transaction-prix").value = "";
     document.getElementById("transaction-montant").value = "";
     document.getElementById("transaction-paye").checked = true;
+    if (document.getElementById("transaction-rapproche")) {
+        document.getElementById("transaction-rapproche").checked = false;
+    }
+    if (document.getElementById("transaction-rapproche")) {
+        document.getElementById("transaction-rapproche").checked = false;
+    }
     if (document.getElementById("transaction-moyen-info")) {
         document.getElementById("transaction-moyen-info").value = "";
     }
@@ -9930,6 +9971,12 @@ function executeBankReconciliation() {
         if (bestTx && bestScore >= 50) {
             matchedTxIds.add(bestTx.id);
             const needsPointing = !bestTx.paye || (bestTx.moyen_payement === "Chèque" && !bestTx.cheque_encaisse);
+            if (!needsPointing) {
+                bestTx.rapproche = true;
+                if (!bestTx.statut || bestTx.statut === "Payé") {
+                    bestTx.statut = "Rapproché";
+                }
+            }
             matched.push({
                 bankOp: op,
                 tx: bestTx,
@@ -9946,7 +9993,24 @@ function executeBankReconciliation() {
         if (matchedTxIds.has(tx.id)) continue;
         const txDate = tx.date_transaction || tx.date;
         if (txDate && txDate >= minDate && txDate <= maxDate) {
-            unmatchedCompta.push(tx);
+            if (isTransactionRapproche(tx)) {
+                // Already confirmed / manually validated as "C'est bon"
+                matched.push({
+                    bankOp: {
+                        date: txDate,
+                        libelle: tx.description || "Écriture validée (C'est bon)",
+                        amount: Math.abs(Number(tx.montant || tx.prix || 0)),
+                        type: tx.type_flux || tx.type || "Dépense"
+                    },
+                    tx: tx,
+                    score: 100,
+                    status: "OK",
+                    manual: true
+                });
+                matchedTxIds.add(tx.id);
+            } else {
+                unmatchedCompta.push(tx);
+            }
         }
     }
 
@@ -10071,7 +10135,7 @@ function renderBankReconciliationView() {
     const tbodyUn = document.getElementById("bank-table-unmatched");
     if (tbodyUn) {
         if (unmatched.length === 0) {
-            tbodyUn.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.9rem;">Aucune écriture comptable isolée sur la période.</td></tr>`;
+            tbodyUn.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--success); font-weight: 600;">🎉 Parfait ! Toutes les écritures comptables de la période ont été rapprochées ou validées.</td></tr>`;
         } else {
             tbodyUn.innerHTML = unmatched.map(tx => {
                 const flux = tx.type_flux || tx.type || "Dépense";
@@ -10093,7 +10157,16 @@ function renderBankReconciliationView() {
                         <td style="max-width: 250px; font-size: 0.85rem;">${escapeBankHtml(tx.description || catStr)}</td>
                         <td style="font-size: 0.85rem;">${escapeBankHtml(tx.moyen_payement || "Chèque")} ${tx.num_cheque ? `n° ${tx.num_cheque}` : ""}</td>
                         <td style="font-weight: 700; white-space: nowrap;">${amt.toFixed(2)} €</td>
-                        <td><span class="badge badge-warning" style="font-size: 0.75rem;">${statusText}</span></td>
+                        <td>
+                            <span class="badge badge-warning" style="font-size: 0.75rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" onclick="markComptaTransactionAsGood('${tx.id}')" title="Cliquer pour valider : C'est bon (Rapproché)">
+                                ${statusText} • <i data-lucide="check" style="width: 12px; height: 12px;"></i>
+                            </span>
+                        </td>
+                        <td style="text-align: center;">
+                            <button type="button" class="btn btn-success" onclick="markComptaTransactionAsGood('${tx.id}')" style="padding: 5px 12px; font-size: 0.8rem; width: 100%; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" title="Valider cette écriture comme conforme et rapprochée">
+                                <i data-lucide="check" style="width: 14px; height: 14px;"></i> C'est bon
+                            </button>
+                        </td>
                     </tr>
                 `;
             }).join("");
@@ -10110,6 +10183,10 @@ function renderBankReconciliationView() {
                 const op = item.bankOp;
                 const tx = item.tx;
                 const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
+                const isManual = !!item.manual;
+                const statusBadge = isManual
+                    ? `<span class="badge badge-success" style="font-size: 0.75rem; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35);">✅ Validé (C'est bon)</span>`
+                    : `<span class="badge badge-success" style="font-size: 0.75rem;">✅ Rapproché</span>`;
 
                 return `
                     <tr>
@@ -10120,7 +10197,7 @@ function renderBankReconciliationView() {
                         </td>
                         <td style="font-size: 0.85rem; max-width: 220px;">${escapeBankHtml(tx.description || catStr)}</td>
                         <td style="font-size: 0.85rem; white-space: nowrap;">${formatBankDisplayDate(tx.date_transaction || tx.date)}</td>
-                        <td><span class="badge badge-success" style="font-size: 0.75rem;">✅ Rapproché</span></td>
+                        <td>${statusBadge}</td>
                     </tr>
                 `;
             }).join("");
@@ -10163,6 +10240,9 @@ function quickCreateTransactionFromBank(index) {
     document.getElementById("transaction-montant").value = op.amount;
     document.getElementById("transaction-desc").value = op.libelle;
     document.getElementById("transaction-paye").checked = true;
+    if (document.getElementById("transaction-rapproche")) {
+        document.getElementById("transaction-rapproche").checked = false;
+    }
 
     // Detect payment method
     let moyen = "Virement";
@@ -10190,6 +10270,10 @@ function quickCreateTransactionFromBank(index) {
         if (encaisseCheckbox) {
             encaisseCheckbox.checked = true;
         }
+    }
+
+    if (document.getElementById("transaction-rapproche")) {
+        document.getElementById("transaction-rapproche").checked = true;
     }
 
     const infoInput = document.getElementById("transaction-moyen-info");
@@ -10230,17 +10314,24 @@ function quickPointBankTransaction(txId, opDate) {
 
     tx.cheque_encaisse = true;
     tx.paye = true;
+    tx.rapproche = true;
+    tx.statut = "Rapproché";
     if (opDate) tx.date_encaissement = opDate;
 
     if (isCloudDb()) {
         db.collection("transactions").doc(txId).update({
             cheque_encaisse: true,
             paye: true,
+            statut: "Rapproché",
             date_encaissement: tx.date_encaissement || null
         }).catch(err => console.error("Cloud update error:", err));
     }
 
     saveState();
+    if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
+        executeBankReconciliation();
+        renderBankReconciliationView();
+    }
     refreshAllViews();
 }
 
@@ -10260,18 +10351,124 @@ function pointAllPendingBankTransactions() {
         const op = item.bankOp;
         tx.cheque_encaisse = true;
         tx.paye = true;
+        tx.rapproche = true;
+        tx.statut = "Rapproché";
         if (op && op.date) tx.date_encaissement = op.date;
 
         if (isCloudDb()) {
             db.collection("transactions").doc(tx.id).update({
                 cheque_encaisse: true,
                 paye: true,
+                statut: "Rapproché",
                 date_encaissement: tx.date_encaissement || null
             }).catch(err => console.error("Cloud update error:", err));
         }
     });
 
     saveState();
+    if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
+        executeBankReconciliation();
+        renderBankReconciliationView();
+    }
+    refreshAllViews();
+}
+
+function markComptaTransactionAsGood(txId) {
+    const tx = (STATE.transactions || []).find(t => t.id === txId);
+    if (!tx) return;
+
+    tx.rapproche = true;
+    tx.statut = "Rapproché";
+    tx.paye = true;
+    if (tx.moyen_payement === "Chèque") {
+        tx.cheque_encaisse = true;
+    }
+    if (!tx.date_encaissement) {
+        tx.date_encaissement = tx.date_transaction || tx.date || formatDate(new Date());
+    }
+
+    if (isCloudDb()) {
+        db.collection("transactions").doc(txId).update({
+            paye: true,
+            statut: "Rapproché",
+            cheque_encaisse: tx.cheque_encaisse || false,
+            date_encaissement: tx.date_encaissement || null
+        }).catch(err => console.error("Cloud update error:", err));
+    }
+
+    saveState();
+    if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
+        executeBankReconciliation();
+        renderBankReconciliationView();
+    }
+    refreshAllViews();
+}
+
+function markAllUnmatchedComptaAsGood() {
+    const list = (BANK_RECON_STATE.unmatchedCompta || []).slice();
+    if (list.length === 0) {
+        alert("Aucune écriture comptable en attente à valider.");
+        return;
+    }
+
+    if (!confirm(`Confirmer la validation de ${list.length} écriture(s) comme rapprochée(s) et réglée(s) ?`)) {
+        return;
+    }
+
+    list.forEach(tx => {
+        tx.rapproche = true;
+        tx.statut = "Rapproché";
+        tx.paye = true;
+        if (tx.moyen_payement === "Chèque") {
+            tx.cheque_encaisse = true;
+        }
+        if (!tx.date_encaissement) {
+            tx.date_encaissement = tx.date_transaction || tx.date || formatDate(new Date());
+        }
+
+        if (isCloudDb()) {
+            db.collection("transactions").doc(tx.id).update({
+                paye: true,
+                statut: "Rapproché",
+                cheque_encaisse: tx.cheque_encaisse || false,
+                date_encaissement: tx.date_encaissement || null
+            }).catch(err => console.error("Cloud update error:", err));
+        }
+    });
+
+    saveState();
+    if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
+        executeBankReconciliation();
+        renderBankReconciliationView();
+    }
+    refreshAllViews();
+}
+
+function toggleTransactionRapproche(txId, e) {
+    if (e) e.stopPropagation();
+    const tx = (STATE.transactions || []).find(t => t.id === txId);
+    if (!tx) return;
+
+    const isRap = isTransactionRapproche(tx);
+    const newVal = !isRap;
+    tx.rapproche = newVal;
+    tx.statut = newVal ? "Rapproché" : (tx.paye ? "Payé" : "En attente");
+    if (newVal) {
+        tx.paye = true;
+    }
+
+    if (isCloudDb()) {
+        db.collection("transactions").doc(txId).update({
+            statut: tx.statut,
+            paye: tx.paye
+        }).catch(err => console.error("Cloud update error:", err));
+    }
+
+    saveState();
+    if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
+        executeBankReconciliation();
+        renderBankReconciliationView();
+    }
     refreshAllViews();
 }
 
