@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.18";
+const APP_VERSION = "8.19";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -7660,15 +7660,14 @@ async function saveUserProfile(e) {
                     console.warn("Supabase Auth notice:", authRes.error);
                 }
                 
-                // 2. Save profile and permissions document
+                // 2. Save profile and permissions document (matching PostgreSQL profiles table schema)
                 const profileObj = {
                     id: docId,
                     name,
                     email,
                     password,
                     permissions,
-                    supabase_auth_synced: true,
-                    updated_at: new Date().toISOString()
+                    role: "member"
                 };
                 await db.collection("profiles").doc(docId).set(profileObj);
                 cancelProfileEdit();
@@ -7725,8 +7724,7 @@ async function saveUserProfile(e) {
             email,
             password,
             permissions,
-            supabase_auth_synced: true,
-            updated_at: new Date().toISOString()
+            role: existing.role || "member"
         };
 
         if (window.supabaseClient) {

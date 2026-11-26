@@ -16,19 +16,19 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.18">
+    <link rel="stylesheet" href="index.css?v=8.19">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo.png?v=8.18">
-    <link rel="shortcut icon" type="image/png" href="logo.png?v=8.18">
-    <link rel="manifest" href="manifest.json?v=8.18">
-    <link rel="apple-touch-icon" href="logo.png?v=8.18">
+    <link rel="icon" type="image/png" href="logo.png?v=8.19">
+    <link rel="shortcut icon" type="image/png" href="logo.png?v=8.19">
+    <link rel="manifest" href="manifest.json?v=8.19">
+    <link rel="apple-touch-icon" href="logo.png?v=8.19">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.18')
+                navigator.serviceWorker.register('sw.js?v=8.19')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update(); // Force immediate update check on load
@@ -52,7 +52,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.18"></script>
+    <script src="lucide.min.js?v=8.19"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -61,7 +61,7 @@
     <div id="login-screen" style="display: none;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo.png?v=8.18" alt="Logo" class="login-logo" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo.png?v=8.19" alt="Logo" class="login-logo" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -96,7 +96,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo.png?v=8.18" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo.png?v=8.19" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -109,7 +109,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo.png?v=8.18" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo.png?v=8.19" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -1033,13 +1033,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.18
+                            v8.19
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 26 novembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                🔐 <strong>Synchronisation Automatique des Profils avec Supabase Authentication (v8.18)</strong> : Prise en compte directe de chaque profil utilisateur dans la section <strong>Authentication (Users)</strong> de Supabase. Les identifiants et mots de passe sont automatiquement enregistrés et mis à jour via l'API Auth GoTrue. Ajout d'un bouton de synchronisation en 1 clic (<em>« Synchroniser vers Supabase Auth »</em>), colonne de statut Auth avec badge de confirmation, désactivation sécurisée des accès lors de la suppression d'un profil et bouton de connexion directe dans le menu latéral.
+                                👑 <strong>Compte Administrateur & Synchronisation Supabase Auth (v8.19)</strong> : Ajout et provisionnement du compte Administrateur avec tous les accès en lecture/écriture (<code>tomtomgy52@gmail.com</code>) dans Supabase Authentication et dans les profils de l'application. Correction de l'alignement strict du schéma avec la table PostgreSQL <code>profiles</code>. Les utilisateurs créés dans Supabase Auth s'affichent instantanément dans le dashboard Supabase dès rafraîchissement (F5).
                             </p>
                         </div>
                     </div>
@@ -2556,6 +2556,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.18"></script>
+    <script src="app.js?v=8.19"></script>
 </body>
 </html>
