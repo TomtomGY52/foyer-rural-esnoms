@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.16";
+const APP_VERSION = "8.17";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -16,8 +16,29 @@ function safeCreateIcons() {
 function isTransactionRapproche(t) {
     if (!t) return false;
     if (t.rapproche || t.statut === "Rapproché" || t.statut === "rapproche") return true;
+
+    // Check linked general transaction if t is a manifestation expense or partner
+    if (t.transaction_id && typeof STATE !== 'undefined' && STATE.transactions) {
+        const linkedTx = STATE.transactions.find(tx => tx.id === t.transaction_id);
+        if (linkedTx && (linkedTx.rapproche || linkedTx.statut === "Rapproché" || linkedTx.statut === "rapproche")) return true;
+    }
+    if (t.reserve_transaction_id && typeof STATE !== 'undefined' && STATE.transactions) {
+        const linkedTx = STATE.transactions.find(tx => tx.id === t.reserve_transaction_id);
+        if (linkedTx && (linkedTx.rapproche || linkedTx.statut === "Rapproché" || linkedTx.statut === "rapproche")) return true;
+    }
+
+    // Check linked manifestation expense if t is a general transaction
+    if (t.manifestation_id && typeof STATE !== 'undefined' && STATE.feteRuraleExpenses) {
+        const linkedExp = STATE.feteRuraleExpenses.find(e => e.transaction_id === t.id || e.reserve_transaction_id === t.id);
+        if (linkedExp && (linkedExp.rapproche || linkedExp.statut === "Rapproché" || linkedExp.statut === "rapproche")) return true;
+    }
+
     if (typeof BANK_RECON_STATE !== 'undefined' && BANK_RECON_STATE && BANK_RECON_STATE.active && BANK_RECON_STATE.matched) {
-        return BANK_RECON_STATE.matched.some(m => m.tx && m.tx.id === t.id && m.status === "OK");
+        return BANK_RECON_STATE.matched.some(m => m.tx && (
+            m.tx.id === t.id ||
+            (t.transaction_id && m.tx.id === t.transaction_id) ||
+            (t.reserve_transaction_id && m.tx.id === t.reserve_transaction_id)
+        ) && m.status === "OK");
     }
     return false;
 }
@@ -2596,6 +2617,8 @@ function saveTransaction(e) {
                 date: date_transaction,
                 montant: Math.abs(montant),
                 paye: paye,
+                rapproche: isRapproche,
+                statut: isRapproche ? "Rapproché" : (paye ? "Payé" : "À payer"),
                 moyen_payement: (moyen_payement === "Réserve" ? "Réserve" : (existingExp ? (existingExp.moyen_payement || "Réserve") : "Réserve")),
                 paye_a: existingExp ? (existingExp.paye_a || "Comptabilité générale") : "Comptabilité générale",
                 categorie: categorie_id,
@@ -2796,6 +2819,174 @@ function toggleFeteExpenseChequeEncaisse(expId, event) {
         saveFeteData("feteRuraleExpenses", exp, () => refreshAllViews());
     } else {
         saveState();
+        refreshAllViews();
+    }
+}
+
+function toggleFeteExpenseRapproche(expId, event) {
+    if (event) event.stopPropagation();
+    if (!hasWritePermission("manifestations")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    if (expId && expId.startsWith("tx-exp-")) {
+        const txId = expId.replace("tx-exp-", "");
+        toggleTransactionRapproche(txId, event);
+        return;
+    }
+
+    const exp = (STATE.feteRuraleExpenses || []).find(e => e.id === expId);
+    if (!exp) return;
+
+    const isRap = isTransactionRapproche(exp);
+    const newVal = !isRap;
+    exp.rapproche = newVal;
+    exp.statut = newVal ? "Rapproché" : (exp.paye ? "Payé" : "À payer");
+    if (newVal) {
+        exp.paye = true;
+        if (exp.moyen_payement === "Chèque") exp.cheque_encaisse = true;
+    }
+
+    const linkedTxId = exp.transaction_id || exp.reserve_transaction_id;
+    if (linkedTxId) {
+        const tx = (STATE.transactions || []).find(t => t.id === linkedTxId);
+        if (tx) {
+            tx.rapproche = newVal;
+            tx.statut = exp.statut;
+            if (newVal) {
+                tx.paye = true;
+                if (tx.moyen_payement === "Chèque") tx.cheque_encaisse = true;
+            }
+            if (isCloudDb()) {
+                db.collection("transactions").doc(tx.id).update({
+                    rapproche: tx.rapproche,
+                    statut: tx.statut,
+                    paye: tx.paye,
+                    cheque_encaisse: tx.cheque_encaisse || false
+                }).catch(err => console.error("Cloud update error:", err));
+            }
+        }
+    }
+
+    if (isCloudDb()) {
+        saveFeteData("feteRuraleExpenses", exp, () => {
+            refreshBankReconciliationIfActive();
+            refreshAllViews();
+        });
+    } else {
+        saveState();
+        refreshBankReconciliationIfActive();
+        refreshAllViews();
+    }
+}
+
+function toggleFeteExpensePaid(expId, event) {
+    if (event) event.stopPropagation();
+    if (!hasWritePermission("manifestations")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    if (expId && expId.startsWith("tx-exp-")) {
+        const txId = expId.replace("tx-exp-", "");
+        toggleTransactionPaid(txId);
+        return;
+    }
+
+    const exp = (STATE.feteRuraleExpenses || []).find(e => e.id === expId);
+    if (!exp) return;
+
+    exp.paye = !exp.paye;
+    if (!exp.paye) {
+        exp.rapproche = false;
+        exp.statut = "À payer";
+    } else {
+        exp.statut = exp.rapproche ? "Rapproché" : "Payé";
+    }
+
+    const linkedTxId = exp.transaction_id || exp.reserve_transaction_id;
+    if (linkedTxId) {
+        const tx = (STATE.transactions || []).find(t => t.id === linkedTxId);
+        if (tx) {
+            tx.paye = exp.paye;
+            tx.rapproche = exp.rapproche;
+            tx.statut = exp.statut;
+            if (isCloudDb()) {
+                db.collection("transactions").doc(tx.id).update({
+                    paye: tx.paye,
+                    statut: tx.statut
+                }).catch(err => console.error("Cloud update error:", err));
+            }
+        }
+    }
+
+    if (isCloudDb()) {
+        saveFeteData("feteRuraleExpenses", exp, () => {
+            refreshBankReconciliationIfActive();
+            refreshAllViews();
+        });
+    } else {
+        saveState();
+        refreshBankReconciliationIfActive();
+        refreshAllViews();
+    }
+}
+
+function toggleFetePartnerRapproche(partId, event) {
+    if (event) event.stopPropagation();
+    if (!hasWritePermission("manifestations")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    const part = (STATE.feteRuralePartners || []).find(p => p.id === partId);
+    if (!part) return;
+
+    const isRap = isTransactionRapproche(part);
+    const newVal = !isRap;
+    part.rapproche = newVal;
+    part.statut = newVal ? "Rapproché" : (part.paye ? "Financement Reçu" : "Promesse en attente");
+    if (newVal) {
+        part.paye = true;
+        if (part.moyen_payement === "Chèque") part.cheque_encaisse = true;
+    }
+
+    if (isCloudDb()) {
+        saveFeteData("feteRuralePartners", part, () => {
+            refreshBankReconciliationIfActive();
+            refreshAllViews();
+        });
+    } else {
+        saveState();
+        refreshBankReconciliationIfActive();
+        refreshAllViews();
+    }
+}
+
+function toggleFeteReceiptRapproche(receiptId, event) {
+    if (event) event.stopPropagation();
+    if (!hasWritePermission("manifestations")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    const rec = (STATE.feteRuraleReceipts || []).find(r => r.id === receiptId);
+    if (!rec) return;
+
+    const isRap = isTransactionRapproche(rec);
+    const newVal = !isRap;
+    rec.rapproche = newVal;
+    rec.statut = newVal ? "Rapproché" : "Validé";
+
+    if (isCloudDb()) {
+        saveFeteData("feteRuraleReceipts", rec, () => {
+            refreshBankReconciliationIfActive();
+            refreshAllViews();
+        });
+    } else {
+        saveState();
+        refreshBankReconciliationIfActive();
         refreshAllViews();
     }
 }
@@ -5373,6 +5564,8 @@ function syncFeteFinancialToTransactions(txId, txData, callback) {
             quantite: 1,
             prix: Number(txData.montant),
             paye: txData.paye !== undefined ? txData.paye : true,
+            rapproche: txData.rapproche !== undefined ? txData.rapproche : false,
+            statut: txData.statut || (txData.rapproche ? "Rapproché" : (txData.paye ? "Payé" : "En attente")),
             moyen_payement: txData.moyen_payement || "Espèces",
             categorie_id: txData.categorie_id,
             adherent_id: "",
@@ -5411,6 +5604,8 @@ function syncFeteFinancialToTransactions(txId, txData, callback) {
                             montant: Number(txData.montant),
                             prix: Number(txData.montant),
                             paye: txData.paye !== undefined ? txData.paye : true,
+                            rapproche: txData.rapproche !== undefined ? txData.rapproche : (existing.rapproche || false),
+                            statut: txData.statut !== undefined ? txData.statut : (existing.statut || (txData.paye ? "Payé" : "En attente")),
                             moyen_payement: txData.moyen_payement || "Espèces",
                             categorie_id: txData.categorie_id,
                             manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : (existing.manifestation_id || "man-fete-rurale"),
@@ -5440,6 +5635,8 @@ function syncFeteFinancialToTransactions(txId, txData, callback) {
                     montant: Number(txData.montant),
                     prix: Number(txData.montant),
                     paye: txData.paye !== undefined ? txData.paye : true,
+                    rapproche: txData.rapproche !== undefined ? txData.rapproche : (STATE.transactions[idx].rapproche || false),
+                    statut: txData.statut !== undefined ? txData.statut : (STATE.transactions[idx].statut || (txData.paye ? "Payé" : "En attente")),
                     moyen_payement: txData.moyen_payement || "Espèces",
                     categorie_id: txData.categorie_id,
                     manifestation_id: txData.manifestation_id !== undefined ? txData.manifestation_id : (STATE.transactions[idx].manifestation_id || ""),
@@ -5727,6 +5924,9 @@ function openFeteExpenseModal() {
     if (document.getElementById("fete-expense-cheque-encaisse")) {
         document.getElementById("fete-expense-cheque-encaisse").checked = false;
     }
+    if (document.getElementById("fete-expense-rapproche")) {
+        document.getElementById("fete-expense-rapproche").checked = false;
+    }
     if (document.getElementById("fete-expense-moyen-info")) {
         document.getElementById("fete-expense-moyen-info").value = "";
     }
@@ -5780,6 +5980,9 @@ function editFeteExpense(id) {
     if (document.getElementById("fete-expense-cheque-encaisse")) {
         document.getElementById("fete-expense-cheque-encaisse").checked = !!exp.cheque_encaisse;
     }
+    if (document.getElementById("fete-expense-rapproche")) {
+        document.getElementById("fete-expense-rapproche").checked = isTransactionRapproche(exp);
+    }
     if (document.getElementById("fete-expense-moyen-info")) {
         document.getElementById("fete-expense-moyen-info").value = exp.moyen_payement_info || "";
     }
@@ -5809,6 +6012,7 @@ function saveFeteExpense(e) {
     const equipement_id = document.getElementById("fete-expense-equipement") ? document.getElementById("fete-expense-equipement").value : "";
     const num_cheque = document.getElementById("fete-expense-num-cheque") ? document.getElementById("fete-expense-num-cheque").value.trim() : "";
     const cheque_encaisse = document.getElementById("fete-expense-cheque-encaisse") ? document.getElementById("fete-expense-cheque-encaisse").checked : false;
+    const isRapproche = document.getElementById("fete-expense-rapproche") ? document.getElementById("fete-expense-rapproche").checked : false;
     const moyenInfo = document.getElementById("fete-expense-moyen-info") ? document.getElementById("fete-expense-moyen-info").value.trim() : "";
     const packedComment = packCommentWithPaymentInfo(cleanComment, moyenInfo);
     
@@ -5830,7 +6034,9 @@ function saveFeteExpense(e) {
             montant: -Math.abs(montant),
             prix: -Math.abs(montant),
             quantite: 1,
-            paye: true,
+            paye: paye,
+            rapproche: isRapproche,
+            statut: isRapproche ? "Rapproché" : (paye ? "Payé" : "En attente"),
             moyen_payement: 'Réserve',
             categorie_id: feteCat,
             manifestation_id: activeManifestationId,
@@ -5847,6 +6053,8 @@ function saveFeteExpense(e) {
                 date,
                 montant,
                 paye,
+                rapproche: isRapproche,
+                statut: isRapproche ? "Rapproché" : (paye ? "Payé" : "À payer"),
                 moyen_payement: moyen,
                 paye_a: payea,
                 categorie: feteCat,
@@ -5864,6 +6072,7 @@ function saveFeteExpense(e) {
                 closeModal("modal-fete-expense");
                 document.getElementById("form-fete-expense").reset();
                 document.getElementById("fete-expense-id").value = "";
+                refreshBankReconciliationIfActive();
                 refreshAllViews();
             });
         });
@@ -5878,6 +6087,8 @@ function saveFeteExpense(e) {
                 date,
                 montant,
                 paye,
+                rapproche: isRapproche,
+                statut: isRapproche ? "Rapproché" : (paye ? "Payé" : "À payer"),
                 moyen_payement: moyen,
                 paye_a: payea,
                 categorie: feteCat,
@@ -5895,6 +6106,7 @@ function saveFeteExpense(e) {
                 closeModal("modal-fete-expense");
                 document.getElementById("form-fete-expense").reset();
                 document.getElementById("fete-expense-id").value = "";
+                refreshBankReconciliationIfActive();
                 refreshAllViews();
             });
         };
@@ -5946,6 +6158,9 @@ function openFetePartnerModal() {
     document.getElementById("form-fete-partner").reset();
     document.getElementById("fete-partner-id").value = "";
     document.getElementById("fete-partner-logo-data").value = "";
+    if (document.getElementById("fete-partner-rapproche")) {
+        document.getElementById("fete-partner-rapproche").checked = false;
+    }
     if (document.getElementById("fete-partner-moyen-info")) {
         document.getElementById("fete-partner-moyen-info").value = "";
     }
@@ -5967,6 +6182,9 @@ function editFetePartner(id) {
     document.getElementById("fete-partner-montant").value = part.montant_sponsoring;
     document.getElementById("fete-partner-moyen").value = part.moyen_payement;
     document.getElementById("fete-partner-paye").checked = part.paye;
+    if (document.getElementById("fete-partner-rapproche")) {
+        document.getElementById("fete-partner-rapproche").checked = isTransactionRapproche(part);
+    }
     document.getElementById("fete-partner-logo-data").value = part.logo || "";
     if (document.getElementById("fete-partner-moyen-info")) {
         document.getElementById("fete-partner-moyen-info").value = part.moyen_payement_info || "";
@@ -5991,6 +6209,7 @@ function saveFetePartner(e) {
     const moyenInfo = document.getElementById("fete-partner-moyen-info") ? document.getElementById("fete-partner-moyen-info").value.trim() : "";
     const packedSuivi = packCommentWithPaymentInfo(suivi, moyenInfo);
     const paye = document.getElementById("fete-partner-paye").checked;
+    const isRapproche = document.getElementById("fete-partner-rapproche") ? document.getElementById("fete-partner-rapproche").checked : false;
     const logo = document.getElementById("fete-partner-logo-data").value;
     
     const part = STATE.feteRuralePartners.find(x => x.id === id);
@@ -6003,6 +6222,8 @@ function saveFetePartner(e) {
             contact,
             suivi_par: packedSuivi,
             paye,
+            rapproche: isRapproche,
+            statut: isRapproche ? "Rapproché" : (paye ? "Financement Reçu" : "Promesse en attente"),
             moyen_payement: moyen,
             moyen_payement_info: moyenInfo,
             montant_sponsoring: montant,
@@ -6014,6 +6235,7 @@ function saveFetePartner(e) {
             closeModal("modal-fete-partner");
             document.getElementById("form-fete-partner").reset();
             document.getElementById("fete-partner-id").value = "";
+            refreshBankReconciliationIfActive();
             refreshAllViews();
         });
     };
@@ -6509,6 +6731,10 @@ function renderFeteRurale() {
             const standName = stand ? stand.nom : "Stand inconnu";
             const rMoyen = r.moyen_payement || "Espèces";
             const rMoyenInfo = r.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${r.moyen_payement_info}</small>` : "";
+            let rapReceiptBadge = "";
+            if (isTransactionRapproche(r)) {
+                rapReceiptBadge = `<br><span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.73rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; margin-top: 3px;" onclick="toggleFeteReceiptRapproche('${r.id}', event)" title="Recette rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i> Rapproché</span>`;
+            }
             const receiptActions = canWriteFete ? `
                         <div style="display: flex; gap: 8px;">
                             <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteReceipt('${r.id}')" title="Modifier">
@@ -6523,7 +6749,7 @@ function renderFeteRurale() {
                     <td>${formatDateFrench(new Date(r.date))}</td>
                     <td style="font-weight: 500;">${standName}</td>
                     <td style="color: var(--secondary); font-weight: 600;">${Number(r.montant).toFixed(2)} €</td>
-                    <td>${rMoyen}${rMoyenInfo}</td>
+                    <td>${rMoyen}${rMoyenInfo}${rapReceiptBadge}</td>
                     <td>${r.comment || '<span style="color: var(--text-muted);">--</span>'}</td>
                     <td>
                         ${receiptActions}
@@ -6570,8 +6796,13 @@ function renderFeteRurale() {
         });
         sortedExps.forEach(e => {
             const paidBadge = e.paye ? 
-                `<span class="badge badge-success">Payé</span>` : 
-                `<span class="badge badge-danger">À payer</span>`;
+                `<span class="badge badge-success" style="cursor: pointer;" onclick="toggleFeteExpensePaid('${e.id}', event)" title="Statut de paiement (Cliquer pour basculer)">Payé</span>` : 
+                `<span class="badge badge-danger" style="cursor: pointer;" onclick="toggleFeteExpensePaid('${e.id}', event)" title="Statut de paiement (Cliquer pour basculer)">À payer</span>`;
+
+            let rapBadge = "";
+            if (isTransactionRapproche(e)) {
+                rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleFeteExpenseRapproche('${e.id}', event)" title="Dépense rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
+            }
                 
             const scanBtn = e.scan ? 
                 `<img class="table-thumbnail" src="${e.scan}" onclick="openFeteImageViewer('${e.description.replace(/'/g, "\\'")}', '${e.scan}')" title="Voir le scan">` : 
@@ -6614,7 +6845,12 @@ function renderFeteRurale() {
                     <td>${e.paye_a || '--'}</td>
                     <td style="color: var(--danger); font-weight: 600;">${expAmount} €</td>
                     <td>${e.moyen_payement}${chequeBadge}${expMoyenInfo}</td>
-                    <td>${paidBadge}</td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            ${paidBadge}
+                            ${rapBadge}
+                        </div>
+                    </td>
                     <td>${scanBtn}</td>
                     <td>
                         ${expenseActions}
@@ -6635,6 +6871,11 @@ function renderFeteRurale() {
             const paidBadge = p.paye ? 
                 `<span class="badge badge-success">Financement Reçu</span>` : 
                 `<span class="badge badge-warning">Promesse en attente</span>`;
+
+            let rapPartnerBadge = "";
+            if (isTransactionRapproche(p)) {
+                rapPartnerBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.73rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" onclick="toggleFetePartnerRapproche('${p.id}', event)" title="Sponsoring rapproché avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i> Rapproché</span>`;
+            }
                 
             const logoContent = p.logo ? 
                 `<img class="partner-logo-img" src="${p.logo}" onclick="openFeteImageViewer('${p.entreprise.replace(/'/g, "\\'")}', '${p.logo}')" style="cursor: pointer;" title="Agrandir le logo">` : 
@@ -6670,8 +6911,9 @@ function renderFeteRurale() {
                             <span class="lbl">Moyen :</span>
                             <span class="val">${p.moyen_payement}${p.moyen_payement_info ? ` (${p.moyen_payement_info})` : ''}</span>
                         </div>
-                        <div style="text-align: center; margin-top: 8px;">
+                        <div style="text-align: center; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;">
                             ${paidBadge}
+                            ${rapPartnerBadge}
                         </div>
                     </div>
                 </div>
@@ -9918,8 +10160,90 @@ function getBankCategoryLibelle(catId) {
 function executeBankReconciliation() {
     if (!BANK_RECON_STATE.active || !BANK_RECON_STATE.rawOperations) return;
 
+    BANK_RECON_STATE.matched = [];
+    BANK_RECON_STATE.unmatchedCompta = [];
+    BANK_RECON_STATE.missingInCompta = [];
+
     const bankOps = BANK_RECON_STATE.rawOperations;
-    const txs = STATE.transactions || [];
+
+    // Build unified compta list: transactions + manifestation expenses & partners
+    const txs = (STATE.transactions || []).map(t => {
+        let manifNom = "";
+        if (t.manifestation_id) {
+            const m = (STATE.manifestations || []).find(man => man.id === t.manifestation_id);
+            if (m) manifNom = m.nom;
+        }
+        return {
+            ...t,
+            _origin: "transaction",
+            _manifestationNom: manifNom
+        };
+    });
+
+    const existingTxIds = new Set(txs.map(t => t.id));
+
+    // Manifestation expenses not already represented in STATE.transactions
+    (STATE.feteRuraleExpenses || []).forEach(e => {
+        const linkedId = e.transaction_id || e.reserve_transaction_id;
+        if (!linkedId || !existingTxIds.has(linkedId)) {
+            let manifNom = "";
+            const m = (STATE.manifestations || []).find(man => man.id === e.manifestation_id);
+            if (m) manifNom = m.nom;
+
+            txs.push({
+                id: e.id,
+                date_transaction: e.date,
+                date: e.date,
+                description: (e.description || "Dépense manifestation") + (manifNom ? ` (${manifNom})` : ""),
+                type_flux: "Dépense",
+                type: "Dépense",
+                montant: Math.abs(Number(e.montant) || 0),
+                prix: Math.abs(Number(e.montant) || 0),
+                paye: !!e.paye,
+                rapproche: isTransactionRapproche(e),
+                statut: e.statut || (e.rapproche ? "Rapproché" : (e.paye ? "Payé" : "À payer")),
+                moyen_payement: e.moyen_payement || "Chèque",
+                num_cheque: e.num_cheque || "",
+                cheque_encaisse: !!e.cheque_encaisse,
+                categorie_id: e.categorie || "",
+                manifestation_id: e.manifestation_id || "",
+                _origin: "feteExpense",
+                _rawExpense: e,
+                _manifestationNom: manifNom
+            });
+        }
+    });
+
+    // Manifestation partners (sponsoring receipts) not already represented in transactions
+    (STATE.feteRuralePartners || []).forEach(p => {
+        if (p.paye && (!p.transaction_id || !existingTxIds.has(p.transaction_id))) {
+            let manifNom = "";
+            const m = (STATE.manifestations || []).find(man => man.id === p.manifestation_id);
+            if (m) manifNom = m.nom;
+
+            txs.push({
+                id: p.id,
+                date_transaction: p.date_encaissement || p.date || formatDate(new Date()),
+                date: p.date_encaissement || p.date || formatDate(new Date()),
+                description: `Sponsoring : ${p.entreprise || "Partenaire"}` + (manifNom ? ` (${manifNom})` : ""),
+                type_flux: "Recette",
+                type: "Recette",
+                montant: Math.abs(Number(p.montant_sponsoring) || 0),
+                prix: Math.abs(Number(p.montant_sponsoring) || 0),
+                paye: !!p.paye,
+                rapproche: isTransactionRapproche(p),
+                statut: p.statut || (p.rapproche ? "Rapproché" : "Financement Reçu"),
+                moyen_payement: p.moyen_payement || "Virement",
+                num_cheque: p.num_cheque || "",
+                cheque_encaisse: !!p.cheque_encaisse,
+                categorie_id: "partenaires",
+                manifestation_id: p.manifestation_id || "",
+                _origin: "fetePartner",
+                _rawPartner: p,
+                _manifestationNom: manifNom
+            });
+        }
+    });
 
     const matchedTxIds = new Set();
     const matched = [];
@@ -9975,6 +10299,16 @@ function executeBankReconciliation() {
                 bestTx.rapproche = true;
                 if (!bestTx.statut || bestTx.statut === "Payé") {
                     bestTx.statut = "Rapproché";
+                }
+                if (bestTx._rawExpense) {
+                    bestTx._rawExpense.rapproche = true;
+                    bestTx._rawExpense.statut = "Rapproché";
+                    bestTx._rawExpense.paye = true;
+                }
+                if (bestTx._rawPartner) {
+                    bestTx._rawPartner.rapproche = true;
+                    bestTx._rawPartner.statut = "Rapproché";
+                    bestTx._rawPartner.paye = true;
                 }
             }
             matched.push({
@@ -10108,6 +10442,7 @@ function renderBankReconciliationView() {
                 const tx = item.tx;
                 const chqStr = tx.num_cheque ? ` (Chèque n° ${tx.num_cheque})` : (op.chequeNum ? ` (Chèque n° ${op.chequeNum})` : "");
                 const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
+                const manifBadge = tx._manifestationNom ? `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.72rem; margin-right: 4px; display: inline-flex; align-items: center; gap: 3px;">🎪 ${escapeBankHtml(tx._manifestationNom)}</span>` : "";
 
                 return `
                     <tr>
@@ -10117,7 +10452,7 @@ function renderBankReconciliationView() {
                             ${op.amount.toFixed(2)} €
                         </td>
                         <td style="font-size: 0.85rem;">
-                            <strong>${escapeBankHtml(tx.description || catStr)}</strong>${chqStr}<br>
+                            ${manifBadge}<strong>${escapeBankHtml(tx.description || catStr)}</strong>${chqStr}<br>
                             <span style="font-size: 0.75rem; color: var(--text-muted);">Saisie le ${formatBankDisplayDate(tx.date_transaction || tx.date)} (${catStr})</span>
                         </td>
                         <td style="text-align: center;">
@@ -10144,6 +10479,7 @@ function renderBankReconciliationView() {
                     : `<span class="badge badge-success" style="font-size: 0.78rem;">Recette</span>`;
                 const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
                 const amt = Number(tx.montant || tx.prix || 0);
+                const manifBadge = tx._manifestationNom ? `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.72rem; margin-right: 4px; display: inline-flex; align-items: center; gap: 3px;">🎪 ${escapeBankHtml(tx._manifestationNom)}</span>` : "";
 
                 let statusText = "Non débité";
                 if (tx.moyen_payement === "Chèque") {
@@ -10154,7 +10490,7 @@ function renderBankReconciliationView() {
                     <tr>
                         <td style="font-weight: 600; white-space: nowrap;">${formatBankDisplayDate(tx.date_transaction || tx.date)}</td>
                         <td>${typeBadge}</td>
-                        <td style="max-width: 250px; font-size: 0.85rem;">${escapeBankHtml(tx.description || catStr)}</td>
+                        <td style="max-width: 250px; font-size: 0.85rem;">${manifBadge}${escapeBankHtml(tx.description || catStr)}</td>
                         <td style="font-size: 0.85rem;">${escapeBankHtml(tx.moyen_payement || "Chèque")} ${tx.num_cheque ? `n° ${tx.num_cheque}` : ""}</td>
                         <td style="font-weight: 700; white-space: nowrap;">${amt.toFixed(2)} €</td>
                         <td>
@@ -10184,6 +10520,7 @@ function renderBankReconciliationView() {
                 const tx = item.tx;
                 const catStr = getBankCategoryLibelle(tx.categorie_id) || tx.categorie_nom || "Général";
                 const isManual = !!item.manual;
+                const manifBadge = tx._manifestationNom ? `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.72rem; margin-right: 4px; display: inline-flex; align-items: center; gap: 3px;">🎪 ${escapeBankHtml(tx._manifestationNom)}</span>` : "";
                 const statusBadge = isManual
                     ? `<span class="badge badge-success" style="font-size: 0.75rem; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35);">✅ Validé (C'est bon)</span>`
                     : `<span class="badge badge-success" style="font-size: 0.75rem;">✅ Rapproché</span>`;
@@ -10195,7 +10532,7 @@ function renderBankReconciliationView() {
                         <td style="font-weight: 700; color: ${op.type === "Dépense" ? "var(--danger)" : "var(--success)"}; white-space: nowrap;">
                             ${op.amount.toFixed(2)} €
                         </td>
-                        <td style="font-size: 0.85rem; max-width: 220px;">${escapeBankHtml(tx.description || catStr)}</td>
+                        <td style="font-size: 0.85rem; max-width: 220px;">${manifBadge}${escapeBankHtml(tx.description || catStr)}</td>
                         <td style="font-size: 0.85rem; white-space: nowrap;">${formatBankDisplayDate(tx.date_transaction || tx.date)}</td>
                         <td>${statusBadge}</td>
                     </tr>
@@ -10309,23 +10646,77 @@ function quickCreateTransactionFromBank(index) {
 }
 
 function quickPointBankTransaction(txId, opDate) {
+    let handled = false;
     const tx = (STATE.transactions || []).find(t => t.id === txId);
-    if (!tx) return;
+    if (tx) {
+        tx.cheque_encaisse = true;
+        tx.paye = true;
+        tx.rapproche = true;
+        tx.statut = "Rapproché";
+        if (opDate) tx.date_encaissement = opDate;
 
-    tx.cheque_encaisse = true;
-    tx.paye = true;
-    tx.rapproche = true;
-    tx.statut = "Rapproché";
-    if (opDate) tx.date_encaissement = opDate;
+        const linkedExp = (STATE.feteRuraleExpenses || []).find(e => e.transaction_id === txId || e.reserve_transaction_id === txId);
+        if (linkedExp) {
+            linkedExp.cheque_encaisse = true;
+            linkedExp.paye = true;
+            linkedExp.rapproche = true;
+            linkedExp.statut = "Rapproché";
+            if (isCloudDb()) saveFeteData("feteRuraleExpenses", linkedExp);
+        }
 
-    if (isCloudDb()) {
-        db.collection("transactions").doc(txId).update({
-            cheque_encaisse: true,
-            paye: true,
-            statut: "Rapproché",
-            date_encaissement: tx.date_encaissement || null
-        }).catch(err => console.error("Cloud update error:", err));
+        if (isCloudDb()) {
+            db.collection("transactions").doc(txId).update({
+                cheque_encaisse: true,
+                paye: true,
+                statut: "Rapproché",
+                date_encaissement: tx.date_encaissement || null
+            }).catch(err => console.error("Cloud update error:", err));
+        }
+        handled = true;
     }
+
+    const exp = (STATE.feteRuraleExpenses || []).find(e => e.id === txId || e.id === "exp-" + txId);
+    if (exp) {
+        exp.cheque_encaisse = true;
+        exp.paye = true;
+        exp.rapproche = true;
+        exp.statut = "Rapproché";
+        if (opDate) exp.date_encaissement = opDate;
+
+        if (exp.transaction_id) {
+            const linkedTx = (STATE.transactions || []).find(t => t.id === exp.transaction_id);
+            if (linkedTx) {
+                linkedTx.cheque_encaisse = true;
+                linkedTx.paye = true;
+                linkedTx.rapproche = true;
+                linkedTx.statut = "Rapproché";
+                if (opDate) linkedTx.date_encaissement = opDate;
+                if (isCloudDb()) {
+                    db.collection("transactions").doc(linkedTx.id).update({
+                        cheque_encaisse: true,
+                        paye: true,
+                        statut: "Rapproché",
+                        date_encaissement: linkedTx.date_encaissement || null
+                    }).catch(err => console.error("Cloud update error:", err));
+                }
+            }
+        }
+        if (isCloudDb()) saveFeteData("feteRuraleExpenses", exp);
+        handled = true;
+    }
+
+    const part = (STATE.feteRuralePartners || []).find(p => p.id === txId);
+    if (part) {
+        part.cheque_encaisse = true;
+        part.paye = true;
+        part.rapproche = true;
+        part.statut = "Rapproché";
+        if (opDate) part.date_encaissement = opDate;
+        if (isCloudDb()) saveFeteData("feteRuralePartners", part);
+        handled = true;
+    }
+
+    if (!handled) return;
 
     saveState();
     if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
@@ -10349,19 +10740,52 @@ function pointAllPendingBankTransactions() {
     toPoint.forEach(item => {
         const tx = item.tx;
         const op = item.bankOp;
-        tx.cheque_encaisse = true;
-        tx.paye = true;
-        tx.rapproche = true;
-        tx.statut = "Rapproché";
-        if (op && op.date) tx.date_encaissement = op.date;
+        const opDate = op && op.date ? op.date : formatDate(new Date());
 
-        if (isCloudDb()) {
-            db.collection("transactions").doc(tx.id).update({
-                cheque_encaisse: true,
-                paye: true,
-                statut: "Rapproché",
-                date_encaissement: tx.date_encaissement || null
-            }).catch(err => console.error("Cloud update error:", err));
+        if (tx._origin === "feteExpense" || (STATE.feteRuraleExpenses || []).some(e => e.id === tx.id)) {
+            const exp = (STATE.feteRuraleExpenses || []).find(e => e.id === tx.id || e.id === "exp-" + tx.id) || tx._rawExpense;
+            if (exp) {
+                exp.cheque_encaisse = true;
+                exp.paye = true;
+                exp.rapproche = true;
+                exp.statut = "Rapproché";
+                if (opDate) exp.date_encaissement = opDate;
+                if (isCloudDb()) saveFeteData("feteRuraleExpenses", exp);
+            }
+        } else if (tx._origin === "fetePartner" || (STATE.feteRuralePartners || []).some(p => p.id === tx.id)) {
+            const part = (STATE.feteRuralePartners || []).find(p => p.id === tx.id) || tx._rawPartner;
+            if (part) {
+                part.cheque_encaisse = true;
+                part.paye = true;
+                part.rapproche = true;
+                part.statut = "Rapproché";
+                if (opDate) part.date_encaissement = opDate;
+                if (isCloudDb()) saveFeteData("feteRuralePartners", part);
+            }
+        } else {
+            tx.cheque_encaisse = true;
+            tx.paye = true;
+            tx.rapproche = true;
+            tx.statut = "Rapproché";
+            if (opDate) tx.date_encaissement = opDate;
+
+            const linkedExp = (STATE.feteRuraleExpenses || []).find(e => e.transaction_id === tx.id || e.reserve_transaction_id === tx.id);
+            if (linkedExp) {
+                linkedExp.cheque_encaisse = true;
+                linkedExp.paye = true;
+                linkedExp.rapproche = true;
+                linkedExp.statut = "Rapproché";
+                if (isCloudDb()) saveFeteData("feteRuraleExpenses", linkedExp);
+            }
+
+            if (isCloudDb()) {
+                db.collection("transactions").doc(tx.id).update({
+                    cheque_encaisse: true,
+                    paye: true,
+                    statut: "Rapproché",
+                    date_encaissement: tx.date_encaissement || null
+                }).catch(err => console.error("Cloud update error:", err));
+            }
         }
     });
 
@@ -10374,27 +10798,77 @@ function pointAllPendingBankTransactions() {
 }
 
 function markComptaTransactionAsGood(txId) {
+    let handled = false;
     const tx = (STATE.transactions || []).find(t => t.id === txId);
-    if (!tx) return;
+    if (tx) {
+        tx.rapproche = true;
+        tx.statut = "Rapproché";
+        tx.paye = true;
+        if (tx.moyen_payement === "Chèque") {
+            tx.cheque_encaisse = true;
+        }
+        if (!tx.date_encaissement) {
+            tx.date_encaissement = tx.date_transaction || tx.date || formatDate(new Date());
+        }
 
-    tx.rapproche = true;
-    tx.statut = "Rapproché";
-    tx.paye = true;
-    if (tx.moyen_payement === "Chèque") {
-        tx.cheque_encaisse = true;
-    }
-    if (!tx.date_encaissement) {
-        tx.date_encaissement = tx.date_transaction || tx.date || formatDate(new Date());
+        const linkedExp = (STATE.feteRuraleExpenses || []).find(e => e.transaction_id === txId || e.reserve_transaction_id === txId);
+        if (linkedExp) {
+            linkedExp.rapproche = true;
+            linkedExp.statut = "Rapproché";
+            linkedExp.paye = true;
+            if (linkedExp.moyen_payement === "Chèque") linkedExp.cheque_encaisse = true;
+            if (isCloudDb()) saveFeteData("feteRuraleExpenses", linkedExp);
+        }
+
+        if (isCloudDb()) {
+            db.collection("transactions").doc(txId).update({
+                paye: true,
+                statut: "Rapproché",
+                cheque_encaisse: tx.cheque_encaisse || false,
+                date_encaissement: tx.date_encaissement || null
+            }).catch(err => console.error("Cloud update error:", err));
+        }
+        handled = true;
     }
 
-    if (isCloudDb()) {
-        db.collection("transactions").doc(txId).update({
-            paye: true,
-            statut: "Rapproché",
-            cheque_encaisse: tx.cheque_encaisse || false,
-            date_encaissement: tx.date_encaissement || null
-        }).catch(err => console.error("Cloud update error:", err));
+    const exp = (STATE.feteRuraleExpenses || []).find(e => e.id === txId || e.id === "exp-" + txId);
+    if (exp) {
+        exp.rapproche = true;
+        exp.statut = "Rapproché";
+        exp.paye = true;
+        if (exp.moyen_payement === "Chèque") exp.cheque_encaisse = true;
+
+        if (exp.transaction_id) {
+            const linkedTx = (STATE.transactions || []).find(t => t.id === exp.transaction_id);
+            if (linkedTx) {
+                linkedTx.rapproche = true;
+                linkedTx.statut = "Rapproché";
+                linkedTx.paye = true;
+                if (linkedTx.moyen_payement === "Chèque") linkedTx.cheque_encaisse = true;
+                if (isCloudDb()) {
+                    db.collection("transactions").doc(linkedTx.id).update({
+                        paye: true,
+                        statut: "Rapproché",
+                        cheque_encaisse: linkedTx.cheque_encaisse || false
+                    }).catch(err => console.error("Cloud update error:", err));
+                }
+            }
+        }
+        if (isCloudDb()) saveFeteData("feteRuraleExpenses", exp);
+        handled = true;
     }
+
+    const part = (STATE.feteRuralePartners || []).find(p => p.id === txId);
+    if (part) {
+        part.rapproche = true;
+        part.statut = "Rapproché";
+        part.paye = true;
+        if (part.moyen_payement === "Chèque") part.cheque_encaisse = true;
+        if (isCloudDb()) saveFeteData("feteRuralePartners", part);
+        handled = true;
+    }
+
+    if (!handled) return;
 
     saveState();
     if (BANK_RECON_STATE && BANK_RECON_STATE.active) {
@@ -10416,23 +10890,52 @@ function markAllUnmatchedComptaAsGood() {
     }
 
     list.forEach(tx => {
-        tx.rapproche = true;
-        tx.statut = "Rapproché";
-        tx.paye = true;
-        if (tx.moyen_payement === "Chèque") {
-            tx.cheque_encaisse = true;
-        }
-        if (!tx.date_encaissement) {
-            tx.date_encaissement = tx.date_transaction || tx.date || formatDate(new Date());
-        }
+        if (tx._origin === "feteExpense" || (STATE.feteRuraleExpenses || []).some(e => e.id === tx.id)) {
+            const exp = (STATE.feteRuraleExpenses || []).find(e => e.id === tx.id || e.id === "exp-" + tx.id) || tx._rawExpense;
+            if (exp) {
+                exp.rapproche = true;
+                exp.statut = "Rapproché";
+                exp.paye = true;
+                if (exp.moyen_payement === "Chèque") exp.cheque_encaisse = true;
+                if (isCloudDb()) saveFeteData("feteRuraleExpenses", exp);
+            }
+        } else if (tx._origin === "fetePartner" || (STATE.feteRuralePartners || []).some(p => p.id === tx.id)) {
+            const part = (STATE.feteRuralePartners || []).find(p => p.id === tx.id) || tx._rawPartner;
+            if (part) {
+                part.rapproche = true;
+                part.statut = "Rapproché";
+                part.paye = true;
+                if (part.moyen_payement === "Chèque") part.cheque_encaisse = true;
+                if (isCloudDb()) saveFeteData("feteRuralePartners", part);
+            }
+        } else {
+            tx.rapproche = true;
+            tx.statut = "Rapproché";
+            tx.paye = true;
+            if (tx.moyen_payement === "Chèque") {
+                tx.cheque_encaisse = true;
+            }
+            if (!tx.date_encaissement) {
+                tx.date_encaissement = tx.date_transaction || tx.date || formatDate(new Date());
+            }
 
-        if (isCloudDb()) {
-            db.collection("transactions").doc(tx.id).update({
-                paye: true,
-                statut: "Rapproché",
-                cheque_encaisse: tx.cheque_encaisse || false,
-                date_encaissement: tx.date_encaissement || null
-            }).catch(err => console.error("Cloud update error:", err));
+            const linkedExp = (STATE.feteRuraleExpenses || []).find(e => e.transaction_id === tx.id || e.reserve_transaction_id === tx.id);
+            if (linkedExp) {
+                linkedExp.rapproche = true;
+                linkedExp.statut = "Rapproché";
+                linkedExp.paye = true;
+                if (linkedExp.moyen_payement === "Chèque") linkedExp.cheque_encaisse = true;
+                if (isCloudDb()) saveFeteData("feteRuraleExpenses", linkedExp);
+            }
+
+            if (isCloudDb()) {
+                db.collection("transactions").doc(tx.id).update({
+                    paye: true,
+                    statut: "Rapproché",
+                    cheque_encaisse: tx.cheque_encaisse || false,
+                    date_encaissement: tx.date_encaissement || null
+                }).catch(err => console.error("Cloud update error:", err));
+            }
         }
     });
 
@@ -10447,7 +10950,15 @@ function markAllUnmatchedComptaAsGood() {
 function toggleTransactionRapproche(txId, e) {
     if (e) e.stopPropagation();
     const tx = (STATE.transactions || []).find(t => t.id === txId);
-    if (!tx) return;
+    if (!tx) {
+        // Might be a manifestation expense ID
+        const exp = (STATE.feteRuraleExpenses || []).find(x => x.id === txId || x.id === "exp-" + txId);
+        if (exp) {
+            toggleFeteExpenseRapproche(exp.id, e);
+            return;
+        }
+        return;
+    }
 
     const isRap = isTransactionRapproche(tx);
     const newVal = !isRap;
@@ -10455,12 +10966,26 @@ function toggleTransactionRapproche(txId, e) {
     tx.statut = newVal ? "Rapproché" : (tx.paye ? "Payé" : "En attente");
     if (newVal) {
         tx.paye = true;
+        if (tx.moyen_payement === "Chèque") tx.cheque_encaisse = true;
+    }
+
+    // Sync to linked manifestation expense if any
+    const linkedExp = (STATE.feteRuraleExpenses || []).find(exp => exp.transaction_id === txId || exp.reserve_transaction_id === txId);
+    if (linkedExp) {
+        linkedExp.rapproche = newVal;
+        linkedExp.statut = tx.statut;
+        linkedExp.paye = tx.paye;
+        if (newVal && linkedExp.moyen_payement === "Chèque") linkedExp.cheque_encaisse = true;
+        if (isCloudDb()) {
+            saveFeteData("feteRuraleExpenses", linkedExp);
+        }
     }
 
     if (isCloudDb()) {
         db.collection("transactions").doc(txId).update({
             statut: tx.statut,
-            paye: tx.paye
+            paye: tx.paye,
+            cheque_encaisse: tx.cheque_encaisse || false
         }).catch(err => console.error("Cloud update error:", err));
     }
 
