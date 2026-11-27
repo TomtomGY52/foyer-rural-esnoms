@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.19";
+const APP_VERSION = "8.20";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -792,6 +792,16 @@ function startSupabaseSync() {
     });
     activeCloudListeners = [];
 
+    // Ensure user is authenticated before syncing or displaying app
+    const curUser = getCurrentUser();
+    if (!curUser) {
+        const loginScreen = document.getElementById("login-screen");
+        if (loginScreen) loginScreen.style.display = "flex";
+        const appContainer = document.querySelector(".app-container");
+        if (appContainer) appContainer.style.display = "none";
+        return;
+    }
+
     // Ensure main app container is displayed and login screen hidden
     const loginScreen = document.getElementById("login-screen");
     if (loginScreen) loginScreen.style.display = "none";
@@ -884,40 +894,61 @@ function connectSupabase() {
         dbMode = 'supabase';
         updateDbStatusBadge();
 
-        // 100% Supabase Operation: start sync immediately without forcing prior login
-        startSupabaseSync();
-
-        // Listen to Auth State Changes to update profile/admin if signed in
+        // Listen to Auth State Changes
         window.supabaseClient.auth.onAuthStateChange((event, session) => {
             window.supabaseSession = session;
             const user = session?.user;
             const logoutBtn = document.getElementById("btn-sidebar-logout");
-            const loginBtn = document.getElementById("btn-sidebar-login");
+            const loginScreen = document.getElementById("login-screen");
+            const appContainer = document.querySelector(".app-container");
+
             if (user) {
+                if (loginScreen) loginScreen.style.display = "none";
+                if (appContainer) appContainer.style.display = "flex";
                 if (logoutBtn) logoutBtn.style.display = "flex";
-                if (loginBtn) loginBtn.style.display = "none";
                 if (!STATE.masterAdminEmail && user.email) {
                     STATE.masterAdminEmail = user.email.toLowerCase();
                     STATE.masterAdminEmailLoaded = true;
                 }
+                startSupabaseSync();
+                debouncedRefreshAllViews();
             } else {
+                // Strict logout / unauthenticated lock: hide all app contents
+                if (loginScreen) {
+                    loginScreen.style.display = "flex";
+                    loginScreen.style.zIndex = "9999";
+                }
+                if (appContainer) appContainer.style.display = "none";
                 if (logoutBtn) logoutBtn.style.display = "none";
-                if (loginBtn) loginBtn.style.display = "flex";
+                activeCloudListeners.forEach(unsub => {
+                    if (typeof unsub === 'function') unsub();
+                });
+                activeCloudListeners = [];
+                STATE.currentUserProfile = null;
             }
-            debouncedRefreshAllViews();
         });
 
         // Trigger initial session check
         window.supabaseClient.auth.getSession().then(({ data: { session } }) => {
             const logoutBtn = document.getElementById("btn-sidebar-logout");
-            const loginBtn = document.getElementById("btn-sidebar-login");
-            if (session) {
+            const loginScreen = document.getElementById("login-screen");
+            const appContainer = document.querySelector(".app-container");
+
+            if (session && session.user) {
                 window.supabaseSession = session;
+                if (loginScreen) loginScreen.style.display = "none";
+                if (appContainer) appContainer.style.display = "flex";
                 if (logoutBtn) logoutBtn.style.display = "flex";
-                if (loginBtn) loginBtn.style.display = "none";
+                startSupabaseSync();
+                debouncedRefreshAllViews();
             } else {
+                window.supabaseSession = null;
+                if (loginScreen) {
+                    loginScreen.style.display = "flex";
+                    loginScreen.style.zIndex = "9999";
+                }
+                if (appContainer) appContainer.style.display = "none";
                 if (logoutBtn) logoutBtn.style.display = "none";
-                if (loginBtn) loginBtn.style.display = "flex";
             }
         });
 
@@ -1015,12 +1046,24 @@ function showLoginScreen() {
         const emailInput = document.getElementById("login-email");
         if (emailInput) emailInput.focus();
     }
+    const appContainer = document.querySelector(".app-container");
+    if (appContainer) {
+        appContainer.style.display = "none";
+    }
 }
 
 function hideLoginScreen() {
+    if (!getCurrentUser()) {
+        // Authentification impérative : impossible d'accéder à l'application sans compte connecté
+        return;
+    }
     const loginScreen = document.getElementById("login-screen");
     if (loginScreen) {
         loginScreen.style.display = "none";
+    }
+    const appContainer = document.querySelector(".app-container");
+    if (appContainer) {
+        appContainer.style.display = "flex";
     }
 }
 
@@ -1061,8 +1104,18 @@ async function handleLoginSubmit(e) {
                 submitBtn.disabled = false;
                 submitBtn.innerText = "Se connecter";
             }
+            window.supabaseSession = data?.session || data;
             document.getElementById("login-form").reset();
-            hideLoginScreen();
+            
+            // Déverrouiller et afficher l'application
+            const loginScreen = document.getElementById("login-screen");
+            if (loginScreen) loginScreen.style.display = "none";
+            const appContainer = document.querySelector(".app-container");
+            if (appContainer) appContainer.style.display = "flex";
+            const logoutBtn = document.getElementById("btn-sidebar-logout");
+            if (logoutBtn) logoutBtn.style.display = "flex";
+
+            startSupabaseSync();
             debouncedRefreshAllViews();
         } else if (window.firebase && typeof firebase.auth === 'function') {
             await firebase.auth().signInWithEmailAndPassword(email, password);
@@ -1071,7 +1124,10 @@ async function handleLoginSubmit(e) {
                 submitBtn.innerText = "Se connecter";
             }
             document.getElementById("login-form").reset();
-            hideLoginScreen();
+            const loginScreen = document.getElementById("login-screen");
+            if (loginScreen) loginScreen.style.display = "none";
+            const appContainer = document.querySelector(".app-container");
+            if (appContainer) appContainer.style.display = "flex";
         }
     } catch (err) {
         console.error("Sign in failed:", err);
@@ -1087,19 +1143,43 @@ async function handleLoginSubmit(e) {
 }
 
 async function logoutUser() {
-    if (confirm("Voulez-vous vraiment vous déconnecter de votre profil ?")) {
+    if (confirm("Voulez-vous vraiment vous déconnecter ?")) {
         try {
             if (window.supabaseClient) {
                 await window.supabaseClient.auth.signOut();
                 window.supabaseSession = null;
                 STATE.currentUserProfile = null;
+                activeCloudListeners.forEach(unsub => {
+                    if (typeof unsub === 'function') unsub();
+                });
+                activeCloudListeners = [];
+
+                // Masquage total et immédiat de l'application
+                const appContainer = document.querySelector(".app-container");
+                if (appContainer) appContainer.style.display = "none";
+
+                // Affichage exclusif de l'écran de connexion
+                const loginScreen = document.getElementById("login-screen");
+                if (loginScreen) {
+                    loginScreen.style.display = "flex";
+                    loginScreen.style.zIndex = "9999";
+                }
                 const logoutBtn = document.getElementById("btn-sidebar-logout");
                 if (logoutBtn) logoutBtn.style.display = "none";
-                const loginBtn = document.getElementById("btn-sidebar-login");
-                if (loginBtn) loginBtn.style.display = "flex";
-                refreshAllViews();
+
+                const loginForm = document.getElementById("login-form");
+                if (loginForm) loginForm.reset();
+                const errorMsg = document.getElementById("login-error-msg");
+                if (errorMsg) errorMsg.style.display = "none";
+
+                const emailInput = document.getElementById("login-email");
+                if (emailInput) emailInput.focus();
             } else if (window.firebase && typeof firebase.auth === 'function') {
                 await firebase.auth().signOut();
+                const appContainer = document.querySelector(".app-container");
+                if (appContainer) appContainer.style.display = "none";
+                const loginScreen = document.getElementById("login-screen");
+                if (loginScreen) loginScreen.style.display = "flex";
                 dbMode = 'local';
                 updateDbStatusBadge();
             }
@@ -1236,6 +1316,17 @@ function debouncedRefreshAllViews() {
 function refreshAllViews() {
     // Resolve current user profile
     const curUser = getCurrentUser();
+    if (isCloudDb() && !curUser) {
+        const loginScreen = document.getElementById("login-screen");
+        if (loginScreen) {
+            loginScreen.style.display = "flex";
+            loginScreen.style.zIndex = "9999";
+        }
+        const appContainer = document.querySelector(".app-container");
+        if (appContainer) appContainer.style.display = "none";
+        return;
+    }
+
     if (isCloudDb() && curUser && curUser.email) {
         const userEmail = curUser.email.toLowerCase();
         

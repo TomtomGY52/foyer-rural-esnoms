@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.19`** (datée du *26 novembre 2026*).
+- **Version actuelle** : **`v8.20`** (datée du *27 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -193,13 +193,14 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
     - *Pointage immédiat* : pointe les chèques et règlements en 1 clic unitaire ou via le bouton « Tout Pointer en 1 Clic ».
     - *Rapport d'Anomalies (.txt)* : exporte un compte-rendu clair et structuré téléchargeable pour les vérifications de trésorerie ou le commissariat aux comptes.
 
-### H. Synchronisation Automatique avec Supabase Authentication (depuis v8.18)
+### H. Synchronisation Automatique avec Supabase Authentication & Verrouillage Total Hors-Session (depuis v8.18 & v8.20)
 - Intégration complète et bidirectionnelle avec le service d'authentification GoTrue de Supabase :
+  - **Connexion Obligatoire & Verrouillage Hors-Session (v8.20)** : L'application n'est plus accessible en mode invité ou libre. Au chargement et à la déconnexion, l'ensemble des modules (tableau de bord, comptabilité, adhérents, etc.) est totalement masqué (`display: none`), et seul l'écran d'authentification (`#login-screen`) est affiché. Aucune donnée n'est synchronisée ni visualisable sans session active validée.
   - **Création Automatique dans `auth.users`** : Tout nouveau profil enregistré dans *Paramètres -> Profils Utilisateurs & Permissions* est automatiquement provisionné dans Supabase Authentication (`POST /auth/v1/signup`) avec auto-confirmation immédiate de l'email, apparaissant instantanément dans le dashboard Supabase.
   - **Mise à Jour Sécurisée des Mots de Passe** : Lorsqu'un mot de passe est modifié dans l'application, les identifiants sont mis à jour dans Supabase Auth via token temporaire (`PUT /auth/v1/user`), sans impacter ni déconnecter la session administrateur active dans le navigateur.
   - **Révocation Instantanée des Accès** : Lors de la suppression d'un profil, son mot de passe dans Supabase Auth est automatiquement brouillé avec une chaîne aléatoire cryptographique de 64 caractères (`REVOKED_...`), et sa fiche est supprimée de la table `profiles`, interdisant toute reconnexion future.
   - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
-  - **Statut Auth Visuel & Navigation Fluide** : Badge vert *« Actif Auth »* dans le tableau des profils, bouton de connexion profil dans le menu latéral et option de retour direct au mode administration libre.
+  - **Déconnexion Sécurisée Instantanée** : Déconnexion en 1 clic fermant la session Supabase, arrêtant les écoutes en temps réel et renvoyant l'utilisateur sur l'écran de connexion sans aucune fuite de données.
 
 ---
 
