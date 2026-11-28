@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.21";
+const APP_VERSION = "8.22";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -1455,6 +1455,11 @@ function setupNavigation() {
             item.classList.add("active");
             document.getElementById(`tab-${tabId}`).classList.add("active");
             
+            // Scroll to top of window and content container on tab change
+            window.scrollTo(0, 0);
+            const mainContent = document.querySelector(".main-content");
+            if (mainContent) mainContent.scrollTop = 0;
+            
             // Close mobile sidebar if open
             const sidebar = document.querySelector(".sidebar");
             if (sidebar && sidebar.classList.contains("open")) {
@@ -1514,7 +1519,12 @@ function setupSubNavigation() {
             // Display active panel
             const parentPane = btn.closest(".tab-pane");
             parentPane.querySelectorAll(".accounting-sub-pane").forEach(p => p.classList.remove("active"));
-            parentPane.querySelector(`#subtab-${subtabId}`).classList.add("active");
+            const targetSubPane = parentPane.querySelector(`#subtab-${subtabId}`);
+            if (targetSubPane) {
+                targetSubPane.classList.add("active");
+                const tableResp = targetSubPane.querySelector(".table-responsive");
+                if (tableResp) tableResp.scrollLeft = 0;
+            }
             
             safeCreateIcons();
         });

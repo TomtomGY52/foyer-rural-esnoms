@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.21`** (datée du *28 novembre 2026*).
+- **Version actuelle** : **`v8.22`** (datée du *28 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -202,17 +202,19 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
   - **Déconnexion Sécurisée Instantanée** : Déconnexion en 1 clic fermant la session Supabase, arrêtant les écoutes en temps réel et renvoyant l'utilisateur sur l'écran de connexion sans aucune fuite de données.
 
-### I. Optimisation Responsive Mobile & Suppression des Scintillements (v8.21)
+### I. Optimisation Responsive Mobile & Élimination des Blocs Blancs et Saccades (v8.21 & v8.22)
+- **Résolution des Échecs de Rastérisation GPU et des Blocs Blancs (v8.22)** :
+  - Sur mobile, `body` conservait une hauteur contrainte `100vh` avec `overflow: hidden`, entrant en conflit avec le défilement de `.main-content`. Dans Chromium Android, ce conflit empêchait l'allocation normale des tuiles de rastérisation GPU dès que le défilement dépassait 100vh, laissant d'immenses blocs blancs non peints et des saccades violentes.
+  - Rétablissement complet du modèle de défilement natif de la page : `html: height: 100%; overflow-y: auto`, `body: height: auto; min-height: 100%; display: block; overflow-y: auto`, assurant une rastérisation fluide et continue sans aucun trou blanc.
+  - Confinement strict de la largeur du document (`width: 100%; max-width: 100vw; overflow: hidden` sur les cartes et conteneurs) interdisant tout débordement latéral du viewport lors des défilements de tableaux.
+  - Prise en compte de la Dynamic Island et des encoches via `env(safe-area-inset-top)` sur le header fixe, le tiroir latéral et le contenu principal.
+  - Réorganisation ergonomique des boutons d'actions en grille 2 colonnes (`grid-template-columns: 1fr 1fr`) parfaitement proportionnée pour les écrans étroits.
+  - Réinitialisation automatique du défilement haut de page (`window.scrollTo(0, 0)` et `scrollTop = 0`) lors des changements d'onglets pour garantir un affichage propre dès le premier pixel.
 - **Élimination des Scintillements et Sauts d'Images** :
   - Suppression de la directive superflue `transform: translateZ(0)` sur l'ensemble des cartes et conteneurs (`.glass-panel, .stat-card, .card, etc.`), qui provoquait sur mobile une prolifération de couches de composition GPU concurrentes (z-fighting) et des saccades/scintillements au défilement.
   - Refonte du filigrane de fond (`#main-bg-watermark`) : passage en ancrage statique complet `position: fixed; inset: 0; width: 100%; height: 100%; transform: none !important;` au lieu des recalculs dynamiques `top: 50%/45%` et `translate(-50%, -50%) translateZ(0)` qui oscillaient à chaque escamotage de la barre d'adresse mobile.
   - Attributs dimensionnels explicites (`width`, `height`, `loading="eager"`, `decoding="async"`) sur tous les logos et miniatures (`#sidebar-logo`, `#mobile-header-logo`, `#login-logo-img`, `.table-thumbnail`, `.partner-logo-img`) afin d'éradiquer tout saut de mise en page (CLS - Cumulative Layout Shift).
   - Neutralisation des animations de redessin continu Chart.js lors des recalculs de viewport mobile (`animation: false`, `resizeDelay: 100`).
-- **Ergonomie et Mise en Page Mobile** :
-  - **Navigation et Sous-onglets** : Barre de sous-onglets comptables et bancaires scrollable horizontalement en swipe tactile naturel sans déborder ni casser la grille.
-  - **Tableaux et Données** : Maintien de l'affichage natif `display: table` avec conteneur `.table-responsive` dédié au défilement horizontal et largeur minimale de colonnes garantie (`min-width: 580px`), évitant l'écrasement des cellules.
-  - **En-têtes et Actions** : Empilement vertical harmonieux des titres et boutons d'actions en pleine largeur avec espacement optimisé (`gap: 8px`).
-  - **Modales et Formulaires** : Affichage plein écran adapté avec défilement interne sécurisé (`max-height: calc(100dvh - 20px)`), boutons d'action inversés et empilés pour une accessibilité maximale au pouce, et taille de police des champs verrouillée à 16px pour éliminer le zoom automatique intempestif sur iOS.
 
 ---
 

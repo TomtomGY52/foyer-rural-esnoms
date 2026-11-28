@@ -479,22 +479,38 @@ body {
 }
 
 @media (max-width: 768px) {
-    html, body {
-        overflow-x: hidden;
-        width: 100%;
+    html {
+        height: 100% !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
         -webkit-text-size-adjust: 100%;
     }
+    body {
+        height: auto !important;
+        min-height: 100% !important;
+        display: block !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        position: relative !important;
+        width: 100% !important;
+        max-width: 100vw !important;
+    }
     .app-container {
-        flex-direction: column;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100vw !important;
+        min-height: 100% !important;
+        overflow-x: hidden !important;
     }
     .sidebar {
         position: fixed !important;
-        top: 60px !important;
+        top: calc(60px + env(safe-area-inset-top, 0px)) !important;
         left: 0 !important;
         transform: translateX(-100%) !important;
         width: min(290px, 85vw) !important;
-        height: calc(100dvh - 60px) !important;
-        height: calc(100vh - 60px) !important;
+        height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)) !important;
+        height: calc(100vh - 60px - env(safe-area-inset-top, 0px)) !important;
         background-color: var(--bg-surface) !important;
         z-index: 1000 !important;
         transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -511,104 +527,151 @@ body {
     .sidebar.open {
         transform: translateX(0) !important;
     }
+    .sidebar .logo-title {
+        font-size: 0.95rem !important;
+        white-space: normal !important;
+        line-height: 1.25 !important;
+    }
     #sidebar-backdrop {
         position: fixed !important;
-        top: 60px !important;
+        top: calc(60px + env(safe-area-inset-top, 0px)) !important;
         left: 0 !important;
         width: 100vw !important;
-        height: calc(100dvh - 60px) !important;
-        height: calc(100vh - 60px) !important;
+        height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)) !important;
+        height: calc(100vh - 60px - env(safe-area-inset-top, 0px)) !important;
         background: rgba(15, 23, 42, 0.45) !important;
         z-index: 999 !important;
         animation: fadeIn 0.15s ease-out;
-        backdrop-filter: blur(2px);
     }
     .mobile-header {
         display: flex !important;
         justify-content: space-between;
         align-items: center;
-        padding: 0 14px;
-        height: 60px;
-        background: var(--bg-surface);
-        border-bottom: 1px solid var(--border-color);
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        z-index: 1001;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+        padding-top: env(safe-area-inset-top, 0px) !important;
+        height: calc(60px + env(safe-area-inset-top, 0px)) !important;
+        background: var(--bg-surface) !important;
+        border-bottom: 1px solid var(--border-color) !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        max-width: 100vw !important;
+        z-index: 1001 !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+        box-sizing: border-box !important;
     }
     .main-content {
-        padding: 14px 12px 48px 12px !important;
-        margin-top: 60px !important;
+        display: block !important;
+        padding: 14px 12px 60px 12px !important;
+        margin-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
         width: 100% !important;
+        max-width: 100vw !important;
         height: auto !important;
         min-height: calc(100dvh - 60px) !important;
-        min-height: calc(100vh - 60px) !important;
         overflow-y: visible !important;
         overflow-x: hidden !important;
+        box-sizing: border-box !important;
     }
     #main-bg-watermark {
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
         background-position: center center !important;
-        background-size: min(250px, 70vw) !important;
+        background-size: min(240px, 60vw) !important;
         transform: none !important;
         opacity: 0.04 !important;
+        pointer-events: none !important;
+        z-index: 0 !important;
     }
     .content-header {
+        display: flex !important;
         flex-direction: column !important;
-        align-items: flex-start !important;
+        align-items: stretch !important;
         gap: 12px !important;
         margin-bottom: 16px !important;
+        width: 100% !important;
     }
     .content-header .header-title h1 {
         font-size: 1.35rem !important;
         line-height: 1.25 !important;
+        margin-bottom: 4px !important;
     }
     .content-header .header-title p {
         font-size: 0.82rem !important;
         line-height: 1.35 !important;
     }
     .content-header .header-actions {
-        width: 100% !important;
-        display: flex !important;
-        flex-wrap: wrap !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
         gap: 8px !important;
+        width: 100% !important;
     }
     .content-header .header-actions .btn {
-        flex: 1 1 auto !important;
+        width: 100% !important;
         justify-content: center !important;
-        padding: 8px 12px !important;
-        font-size: 0.8rem !important;
+        padding: 9px 10px !important;
+        font-size: 0.82rem !important;
+        white-space: nowrap !important;
+    }
+    .content-header .header-actions .btn:last-child:nth-child(odd) {
+        grid-column: 1 / -1 !important;
     }
     .dashboard-metrics {
-        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)) !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
         gap: 10px !important;
         margin-bottom: 16px !important;
+        width: 100% !important;
     }
     .metric-card {
-        padding: 12px 14px !important;
+        padding: 12px 10px !important;
+        border-radius: 10px !important;
     }
-    .metric-value {
-        font-size: 1.25rem !important;
+    .metric-card .metric-info h3 {
+        font-size: 0.72rem !important;
+        line-height: 1.2 !important;
+        margin-bottom: 4px !important;
     }
-    .metric-icon {
-        width: 36px !important;
-        height: 36px !important;
+    .metric-card .metric-value {
+        font-size: 1.15rem !important;
+    }
+    .metric-card .metric-icon {
+        width: 32px !important;
+        height: 32px !important;
+        flex-shrink: 0 !important;
+    }
+    .chart-container {
+        height: 240px !important;
     }
     .dashboard-sections {
         grid-template-columns: 1fr !important;
         gap: 14px !important;
+        width: 100% !important;
+    }
+    .tab-pane, .accounting-sub-pane {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        overflow-x: hidden !important;
     }
     .glass-panel, .card {
         padding: 14px 12px !important;
         border-radius: 10px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
     }
     .grid, .grid-3, .grid-4, .stats-grid, .stands-grid, .partners-grid {
         grid-template-columns: 1fr !important;
         gap: 14px !important;
+        width: 100% !important;
     }
     /* Sub navigation tabs: scrollable horizontally with smooth swipe */
     .sub-tabs {
@@ -619,6 +682,7 @@ body {
         gap: 6px !important;
         padding-bottom: 8px !important;
         margin-bottom: 14px !important;
+        max-width: 100% !important;
     }
     .sub-tabs::-webkit-scrollbar {
         display: none !important;
@@ -632,16 +696,39 @@ body {
     .table-responsive, .table-container, .card-table-wrapper {
         display: block !important;
         width: 100% !important;
+        max-width: 100% !important;
         overflow-x: auto !important;
+        overflow-y: visible !important;
         -webkit-overflow-scrolling: touch !important;
         overscroll-behavior-x: contain !important;
         border-radius: 8px !important;
+        box-sizing: border-box !important;
     }
     .table-responsive table {
-        min-width: 580px !important;
+        width: 100% !important;
+        min-width: 520px !important;
+        table-layout: auto !important;
+    }
+    .table-responsive th,
+    .table-responsive td {
+        padding: 10px 10px !important;
+        font-size: 0.82rem !important;
+        white-space: nowrap !important;
+    }
+    .table-responsive td:nth-child(3) {
+        white-space: normal !important;
+        min-width: 160px !important;
+        max-width: 220px !important;
+        word-break: break-word !important;
     }
     #dash-recent-tx table {
         min-width: 100% !important;
+    }
+    #dash-recent-tx th,
+    #dash-recent-tx td {
+        white-space: normal !important;
+        padding: 8px 6px !important;
+        font-size: 0.8rem !important;
     }
     /* Modals should fit mobile screens cleanly */
     .modal-overlay {
@@ -665,12 +752,18 @@ body {
         justify-content: center !important;
     }
     .form-row {
+        display: flex !important;
         flex-direction: column !important;
-        gap: 12px !important;
+        gap: 10px !important;
+        width: 100% !important;
     }
     .form-row .form-group {
         width: 100% !important;
         margin-bottom: 0 !important;
+    }
+    .form-row input, .form-row select {
+        width: 100% !important;
+        box-sizing: border-box !important;
     }
     /* Form inputs: 16px font-size prevents iOS touch zoom jumping */
     input[type="text"],
@@ -1551,8 +1644,6 @@ tr:hover td {
     object-fit: cover;
     background: #f8fafc;
     transition: var(--transition);
-    contain: paint;
-    content-visibility: auto;
 }
 
 @media (hover: hover) and (pointer: fine) {
