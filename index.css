@@ -529,11 +529,10 @@ body {
         z-index: 2000 !important;
         transform: translate3d(-100%, 0, 0) !important;
         transition: transform 0.22s cubic-bezier(0, 0, 0.2, 1) !important;
-        will-change: transform;
         -webkit-backface-visibility: hidden;
         backface-visibility: hidden;
         -webkit-font-smoothing: antialiased;
-        box-shadow: 2px 0 16px rgba(0, 0, 0, 0.15) !important;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1) !important;
         border-right: 1px solid var(--border-color) !important;
         border-radius: 0 !important;
         margin: 0 !important;
@@ -542,6 +541,7 @@ body {
         flex-direction: column !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
+        contain: layout paint;
     }
     .sidebar.open {
         transform: translate3d(0, 0, 0) !important;
@@ -550,6 +550,12 @@ body {
         font-size: 0.95rem !important;
         white-space: normal !important;
         line-height: 1.25 !important;
+    }
+    #sidebar-logo, #mobile-header-logo {
+        image-rendering: -webkit-optimize-contrast !important;
+        image-rendering: crisp-edges !important;
+        contain: strict !important;
+        flex-shrink: 0 !important;
     }
     .mobile-only-close {
         display: flex !important;
@@ -563,12 +569,14 @@ body {
         background: rgba(15, 23, 42, 0.45) !important;
         z-index: 1999 !important;
         animation: none !important;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.2s ease !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        transition: opacity 0.22s ease, visibility 0.22s ease !important;
     }
     #sidebar-backdrop.active {
         opacity: 1 !important;
+        visibility: visible !important;
         pointer-events: auto !important;
     }
     .mobile-header {
@@ -607,6 +615,11 @@ body {
     /* Hide watermark completely on mobile to prevent GPU compositing exhaustion, tile dropping, and text blur */
     #main-bg-watermark {
         display: none !important;
+        background-image: none !important;
+        content-visibility: hidden !important;
+    }
+    .glass-panel, .card, #manifestation-details-panel {
+        scroll-margin-top: calc(70px + env(safe-area-inset-top, 0px)) !important;
     }
     .content-header {
         display: flex !important;

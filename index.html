@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.24">
+    <link rel="stylesheet" href="index.css?v=8.25">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo.png?v=8.24">
-    <link rel="shortcut icon" type="image/png" href="logo.png?v=8.24">
-    <link rel="manifest" href="manifest.json?v=8.24">
-    <link rel="apple-touch-icon" href="logo.png?v=8.24">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.25">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.25">
+    <link rel="manifest" href="manifest.json?v=8.25">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.25">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.24')
+                navigator.serviceWorker.register('sw.js?v=8.25')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.24"></script>
+    <script src="lucide.min.js?v=8.25"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo.png?v=8.24" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.25" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,20 +90,20 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo.png?v=8.24" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.25" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
         </header>
         
         <!-- Sidebar Backdrop for Mobile -->
-        <div id="sidebar-backdrop" onclick="toggleSidebarMenu()" style="display: none;"></div>
+        <div id="sidebar-backdrop" onclick="toggleSidebarMenu()"></div>
         
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo.png?v=8.24" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.25" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -1028,13 +1028,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.24
+                            v8.25
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 28 novembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                📱 <strong>Éradication Définitive des Scintillements & Rechargement Automatique PWA (v8.24)</strong> : Remplacement du tiroir mobile par un Drawer natif hardware-accelerated 3D (<code>translate3d</code>, <code>backface-visibility: hidden</code>) avec bouton de fermeture croix tactile dédié. Suppression complète de l'animation parasite <code>fadeIn</code> (qui provoquait des trous blancs à chaque changement d'onglet et un saut de 4px du voile noir). Stratégie Service Worker passée en <strong>Network-First</strong> garantissant que le téléphone charge toujours immédiatement la dernière version déployée au lieu d'un vieux cache figé, avec rechargement automatique immédiat sur mise à jour (<code>controllerchange</code>).
+                                📱 <strong>Optimisation des Textures & Éradication du Moiré / Scintillement Mobile (v8.25)</strong> : Remplacement des logos haute résolution (920×1024) dans l'en-tête et le bandeau latéral par des versions natives ultra-légères (96×96 et 192×192 avec ré-échantillonnage Lanczos), supprimant l'aliasing GPU et les scintillements de déplacement. Élimination totale des recalculs de filigrane sur smartphone, suppression des tuiles blanches de rastérisation et alignement fluide des conteneurs.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -2554,6 +2554,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.24"></script>
+    <script src="app.js?v=8.25"></script>
 </body>
 </html>

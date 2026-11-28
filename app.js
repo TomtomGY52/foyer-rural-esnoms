@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.24";
+const APP_VERSION = "8.25";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -827,7 +827,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.3";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.25";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -1496,18 +1496,12 @@ function toggleSidebarMenu() {
             if (isOpening) {
                 sidebar.classList.add("open");
                 if (backdrop) {
-                    backdrop.style.display = "block";
-                    requestAnimationFrame(() => backdrop.classList.add("active"));
+                    backdrop.classList.add("active");
                 }
             } else {
                 sidebar.classList.remove("open");
                 if (backdrop) {
                     backdrop.classList.remove("active");
-                    setTimeout(() => {
-                        if (!sidebar.classList.contains("open")) {
-                            backdrop.style.display = "none";
-                        }
-                    }, 220);
                 }
             }
         }
@@ -7178,7 +7172,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=2.2";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.25";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -7196,19 +7190,29 @@ function initLogo() {
 }
 
 function renderLogo(logoUrl, opacity) {
+    const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
+    const smUrl = isDefault ? "logo-sm.png?v=8.25" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.25" : logoUrl;
+
     const sidebarLogo = document.getElementById("sidebar-logo");
-    if (sidebarLogo) sidebarLogo.src = logoUrl;
+    if (sidebarLogo) sidebarLogo.src = smUrl;
 
     const mobileHeaderLogo = document.getElementById("mobile-header-logo");
-    if (mobileHeaderLogo) mobileHeaderLogo.src = logoUrl;
+    if (mobileHeaderLogo) mobileHeaderLogo.src = smUrl;
 
     const loginLogo = document.getElementById("login-logo-img");
-    if (loginLogo) loginLogo.src = logoUrl;
+    if (loginLogo) loginLogo.src = mdUrl;
     
     const watermark = document.getElementById("main-bg-watermark");
     if (watermark) {
-        watermark.style.backgroundImage = `url('${logoUrl}')`;
-        watermark.style.opacity = opacity;
+        if (window.innerWidth <= 768) {
+            watermark.style.backgroundImage = 'none';
+            watermark.style.display = 'none';
+        } else {
+            watermark.style.display = 'block';
+            watermark.style.backgroundImage = `url('${logoUrl}')`;
+            watermark.style.opacity = opacity;
+        }
     }
 }
 

@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.24`** (datée du *28 novembre 2026*).
+- **Version actuelle** : **`v8.25`** (datée du *28 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -202,7 +202,13 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
   - **Déconnexion Sécurisée Instantanée** : Déconnexion en 1 clic fermant la session Supabase, arrêtant les écoutes en temps réel et renvoyant l'utilisateur sur l'écran de connexion sans aucune fuite de données.
 
-### I. Optimisation Responsive Mobile, Verrouillage Anti-Dérive & Suppression GPU (v8.21 à v8.24)
+### I. Optimisation Responsive Mobile, Verrouillage Anti-Dérive & Suppression GPU (v8.21 à v8.25)
+- **Optimisation des Textures & Éradication du Moiré / Scintillement Mobile (v8.25)** :
+  - **Diagnostic et Résolution du Scintillement du Logo (Effet Moiré / Aliasing GPU)** : Le fichier source `logo.png` était un fichier PNG haute définition de 920×1024 px (246 Ko). Affiché dans le tiroir mobile (`#sidebar-logo` à 32×32 px) et dans l'en-tête mobile (`#mobile-header-logo` à 28×28 px), le GPU mobile devait opérer une réduction d'échelle en temps réel d'un facteur 30× à chaque milliseconde de glissement du tiroir (`translate3d`). Les tracés fins et hachures du logo tombaient entre les pixels de grille, provoquant un moiré et scintillement visuel violent.
+  - **Création d'Assets Miniatures Optimisés** : Génération de `logo-sm.png` (96×96 px, 8 Ko) et `logo-192.png` (192×192 px, 23 Ko) avec ré-échantillonnage Lanczos pré-filtré. Les logos sont désormais en correspondance quasi 1:1 avec les pixels physiques des écrans Retina/OLED mobiles, éliminant tout artefact d'échantillonnage et réduisant la consommation de mémoire vidéo de 97%.
+  - **Suppression Définitive de l'Allocation de Filigrane sur Mobile** : Modification de `renderLogo()` dans `app.js` pour forcer `watermark.style.backgroundImage = 'none'` et `display: none` dès que `window.innerWidth <= 768px`. Le compositeur GPU mobile n'alloue plus de calque bitmap plein écran en tâche de fond.
+  - **Fluidité Parfaite de l'Ouverture du Menu sans Gel d'Image** : Remplacement de l'alternance `display: none / block` sur `#sidebar-backdrop` par une gestion d'état pure `visibility: hidden / visible` avec transition d'opacité, supprimant le reflow synchrone (gel de 1 frame) au clic sur l'icône burger.
+  - **Correction du Décalage d'Ancrage (`scroll-margin-top`)** : Ajout de `scroll-margin-top: calc(70px + env(safe-area-inset-top))` sur `.glass-panel` et `#manifestation-details-panel`, garantissant que le défilement automatique lors de l'ouverture des détails d'un événement ne se glisse plus sous l'en-tête fixe mobile.
 - **Éradication Définitive des Scintillements et Blocs Blancs (v8.24)** :
   - **Tiroir mobile Hardware-Accelerated 3D sans scintillement** : La barre latérale mobile passe en `transform: translate3d(-100%, 0, 0)` avec `will-change: transform`, `backface-visibility: hidden` et `-webkit-font-smoothing: antialiased`. Ce réglage verrouille le lissage de la police lors du glissement, empêchant le scintillement (alternance subpixel RGB / niveaux de gris). Ajout d'une croix de fermeture tactile dédiée (`btn-sidebar-close-mobile`).
   - **Suppression du saut de 4px du voile noir** : Élimination de `animation: fadeIn` sur `#sidebar-backdrop` (qui appliquait un `translateY(4px)` parasite faisant sauter tout l'écran au clic sur le burger) au profit d'une transition d'opacité pure (`transition: opacity 0.2s ease`).
