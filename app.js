@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.23";
+const APP_VERSION = "8.24";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -1492,9 +1492,24 @@ function toggleSidebarMenu() {
         const sidebar = document.querySelector(".sidebar");
         const backdrop = document.getElementById("sidebar-backdrop");
         if (sidebar) {
-            sidebar.classList.toggle("open");
-            const isOpen = sidebar.classList.contains("open");
-            if (backdrop) backdrop.style.display = isOpen ? "block" : "none";
+            const isOpening = !sidebar.classList.contains("open");
+            if (isOpening) {
+                sidebar.classList.add("open");
+                if (backdrop) {
+                    backdrop.style.display = "block";
+                    requestAnimationFrame(() => backdrop.classList.add("active"));
+                }
+            } else {
+                sidebar.classList.remove("open");
+                if (backdrop) {
+                    backdrop.classList.remove("active");
+                    setTimeout(() => {
+                        if (!sidebar.classList.contains("open")) {
+                            backdrop.style.display = "none";
+                        }
+                    }, 220);
+                }
+            }
         }
     } else {
         // Desktop layout: collapse/expand sidebar
@@ -11476,4 +11491,31 @@ function exportBankReconciliationReport() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// --- PWA FORCE PURGE & REFRESH HELPER ---
+// ============================================================================
+async function forceAppCachePurge() {
+    if (confirm("Voulez-vous réinitialiser le cache de l'application et forcer le rechargement immédiat de la dernière version ?")) {
+        try {
+            if ('serviceWorker' in navigator) {
+                const registrations = await navigator.serviceWorker.getRegistrations();
+                for (const reg of registrations) {
+                    await reg.unregister();
+                }
+            }
+            if ('caches' in window) {
+                const keys = await caches.keys();
+                for (const key of keys) {
+                    await caches.delete(key);
+                }
+            }
+            const bustUrl = window.location.origin + window.location.pathname + '?v=' + Date.now();
+            window.location.replace(bustUrl);
+        } catch (e) {
+            console.error("Purge cache error:", e);
+            window.location.reload(true);
+        }
+    }
 }

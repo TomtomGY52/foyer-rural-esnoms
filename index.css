@@ -290,7 +290,6 @@ body {
 
 .tab-pane {
     display: none;
-    animation: fadeIn 0.3s ease-out;
 }
 
 .tab-pane.active {
@@ -520,43 +519,57 @@ body {
     }
     .sidebar {
         position: fixed !important;
-        top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+        top: 0 !important;
         left: 0 !important;
-        transform: translateX(-100%) !important;
-        width: min(290px, 85vw) !important;
-        height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)) !important;
-        height: calc(100vh - 60px - env(safe-area-inset-top, 0px)) !important;
-        background-color: var(--bg-surface) !important;
-        z-index: 1000 !important;
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12) !important;
+        bottom: 0 !important;
+        width: min(290px, 82vw) !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        background-color: var(--bg-surface-solid) !important;
+        z-index: 2000 !important;
+        transform: translate3d(-100%, 0, 0) !important;
+        transition: transform 0.22s cubic-bezier(0, 0, 0.2, 1) !important;
+        will-change: transform;
+        -webkit-backface-visibility: hidden;
+        backface-visibility: hidden;
+        -webkit-font-smoothing: antialiased;
+        box-shadow: 2px 0 16px rgba(0, 0, 0, 0.15) !important;
         border-right: 1px solid var(--border-color) !important;
         border-radius: 0 !important;
         margin: 0 !important;
-        padding: 20px 16px !important;
+        padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 24px 16px !important;
         display: flex !important;
         flex-direction: column !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
     }
     .sidebar.open {
-        transform: translateX(0) !important;
+        transform: translate3d(0, 0, 0) !important;
     }
     .sidebar .logo-title {
         font-size: 0.95rem !important;
         white-space: normal !important;
         line-height: 1.25 !important;
     }
+    .mobile-only-close {
+        display: flex !important;
+    }
     #sidebar-backdrop {
         position: fixed !important;
-        top: calc(60px + env(safe-area-inset-top, 0px)) !important;
-        left: 0 !important;
+        inset: 0 !important;
         width: 100vw !important;
-        height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)) !important;
-        height: calc(100vh - 60px - env(safe-area-inset-top, 0px)) !important;
+        height: 100% !important;
+        height: 100dvh !important;
         background: rgba(15, 23, 42, 0.45) !important;
-        z-index: 999 !important;
-        animation: fadeIn 0.15s ease-out;
+        z-index: 1999 !important;
+        animation: none !important;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease !important;
+    }
+    #sidebar-backdrop.active {
+        opacity: 1 !important;
+        pointer-events: auto !important;
     }
     .mobile-header {
         display: flex !important;
@@ -589,6 +602,7 @@ body {
         overflow-y: visible !important;
         overflow-x: hidden !important;
         box-sizing: border-box !important;
+        animation: none !important;
     }
     /* Hide watermark completely on mobile to prevent GPU compositing exhaustion, tile dropping, and text blur */
     #main-bg-watermark {

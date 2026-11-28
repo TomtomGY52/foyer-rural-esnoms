@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.23`** (datée du *28 novembre 2026*).
+- **Version actuelle** : **`v8.24`** (datée du *28 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -202,7 +202,12 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
   - **Déconnexion Sécurisée Instantanée** : Déconnexion en 1 clic fermant la session Supabase, arrêtant les écoutes en temps réel et renvoyant l'utilisateur sur l'écran de connexion sans aucune fuite de données.
 
-### I. Optimisation Responsive Mobile, Verrouillage Anti-Dérive & Suppression GPU (v8.21, v8.22, v8.23)
+### I. Optimisation Responsive Mobile, Verrouillage Anti-Dérive & Suppression GPU (v8.21 à v8.24)
+- **Éradication Définitive des Scintillements et Blocs Blancs (v8.24)** :
+  - **Tiroir mobile Hardware-Accelerated 3D sans scintillement** : La barre latérale mobile passe en `transform: translate3d(-100%, 0, 0)` avec `will-change: transform`, `backface-visibility: hidden` et `-webkit-font-smoothing: antialiased`. Ce réglage verrouille le lissage de la police lors du glissement, empêchant le scintillement (alternance subpixel RGB / niveaux de gris). Ajout d'une croix de fermeture tactile dédiée (`btn-sidebar-close-mobile`).
+  - **Suppression du saut de 4px du voile noir** : Élimination de `animation: fadeIn` sur `#sidebar-backdrop` (qui appliquait un `translateY(4px)` parasite faisant sauter tout l'écran au clic sur le burger) au profit d'une transition d'opacité pure (`transition: opacity 0.2s ease`).
+  - **Suppression du blanc au changement d'onglet** : Suppression de l'animation `fadeIn` sur `.tab-pane` qui démarrait à `opacity: 0` pendant 300ms, créant un trou blanc visible (« blocs blancs ») suivi d'un saut de 4px vers le haut. Les onglets s'affichent désormais instantanément de manière stable.
+  - **Stratégie Service Worker Network-First et Rechargement Automatique** : Le Service Worker interroge en priorité le réseau pour les documents HTML et recharge automatiquement l'application dès qu'une nouvelle version est activée (`navigator.serviceWorker.oncontrollerchange`), évitant que le smartphone ne reste bloqué indéfiniment sur un ancien cache défectueux. Ajout d'un bouton de purge manuelle d'urgence dans les paramètres.
 - **Verrouillage Matériel du Viewport et Élimination Définitive des Dérives et Blocs Blancs (v8.23)** :
   - **Suppression du filigrane sur mobile** : `#main-bg-watermark` passe en `display: none !important` sous 768px. Ce filigrane fixe en plein écran saturait la mémoire de tuilage du compositeur GPU sous Chromium/WebKit mobile lors des longs défilements, provoquant l'abandon de rastérisation et l'apparition de rectangles blancs (« blancs ») et saccades violentes (« ça saute »).
   - **Suppression de `isolation: isolate`** sur toutes les cartes, libérant les couches GPU et permettant un rendu vectoriel direct sans surcharge mémoire.

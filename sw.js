@@ -1,11 +1,11 @@
-const CACHE_NAME = 'foyer-rural-cache-v8.23';
+const CACHE_NAME = 'foyer-rural-cache-v8.24';
 const ASSETS = [
   '/',
-  '/index.html?v=8.23',
-  '/index.css?v=8.23',
-  '/app.js?v=8.23',
-  '/lucide.min.js?v=8.23',
-  '/logo.png?v=8.23'
+  '/index.html?v=8.24',
+  '/index.css?v=8.24',
+  '/app.js?v=8.24',
+  '/lucide.min.js?v=8.24',
+  '/logo.png?v=8.24'
 ];
 
 // Install Event
@@ -24,6 +24,7 @@ self.addEventListener('activate', e => {
       return Promise.all(
         keys.map(key => {
           if (key !== CACHE_NAME) {
+            console.log('Service Worker: Clearing Old Cache', key);
             return caches.delete(key);
           }
         })
@@ -32,21 +33,41 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Fetch Event (Network-first fallback to cache)
+// Fetch Event (Network-First for navigation documents, Stale-While-Revalidate for assets)
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || e.request.url.includes('/__/firebase/') || e.request.url.includes('googleapis.com')) {
+  if (e.request.method !== 'GET') return;
+  if (e.request.url.includes('/__/firebase/') || e.request.url.includes('googleapis.com') || e.request.url.includes('supabase.co')) {
     return;
   }
   
+  // Navigation / HTML document requests: Network First with cache fallback
+  if (e.request.mode === 'navigate' || e.request.destination === 'document') {
+    e.respondWith(
+      fetch(e.request)
+        .then(response => {
+          const rc = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(e.request, rc));
+          return response;
+        })
+        .catch(() => {
+          return caches.match(e.request).then(cached => cached || caches.match('/index.html?v=8.24'));
+        })
+    );
+    return;
+  }
+  
+  // Other static assets: Network First with Cache Fallback for guaranteed freshness
   e.respondWith(
-    fetch(e.request).then(response => {
-      const rc = response.clone();
-      caches.open(CACHE_NAME).then(cache => {
-        cache.put(e.request, rc);
-      });
-      return response;
-    }).catch(() => {
-      return caches.match(e.request);
-    })
+    fetch(e.request)
+      .then(response => {
+        if (response.status === 200) {
+          const rc = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(e.request, rc));
+        }
+        return response;
+      })
+      .catch(() => {
+        return caches.match(e.request);
+      })
   );
 });
