@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.20";
+const APP_VERSION = "8.21";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -1752,6 +1752,11 @@ function renderDashboardCharts() {
         console.warn("Chart.js is not loaded. Skipping chart rendering.");
         return;
     }
+    const dashTab = document.getElementById("tab-dashboard");
+    if (!dashTab || !dashTab.classList.contains("active")) {
+        return;
+    }
+
     // Destroy previous instances to avoid memory leaks
     if (financeChartInstance) financeChartInstance.destroy();
     if (categoryChartInstance) categoryChartInstance.destroy();
@@ -1793,6 +1798,8 @@ function renderDashboardCharts() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            resizeDelay: 100,
+            animation: false,
             plugins: {
                 legend: { labels: { color: '#475569' } }
             },
@@ -1833,6 +1840,8 @@ function renderDashboardCharts() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            resizeDelay: 100,
+            animation: false,
             plugins: {
                 legend: {
                     position: 'bottom',
@@ -6932,7 +6941,7 @@ function renderFeteRurale() {
             }
                 
             const scanBtn = e.scan ? 
-                `<img class="table-thumbnail" src="${e.scan}" onclick="openFeteImageViewer('${e.description.replace(/'/g, "\\'")}', '${e.scan}')" title="Voir le scan">` : 
+                `<img class="table-thumbnail" src="${e.scan}" width="32" height="32" loading="lazy" decoding="async" alt="Scan justificatif" onclick="openFeteImageViewer('${e.description.replace(/'/g, "\\'")}', '${e.scan}')" title="Voir le scan">` : 
                 `<span class="table-no-thumbnail">Aucun</span>`;
                 
             const catObj = STATE.categories.find(c => c.id === e.categorie);
@@ -7005,7 +7014,7 @@ function renderFeteRurale() {
             }
                 
             const logoContent = p.logo ? 
-                `<img class="partner-logo-img" src="${p.logo}" onclick="openFeteImageViewer('${p.entreprise.replace(/'/g, "\\'")}', '${p.logo}')" style="cursor: pointer;" title="Agrandir le logo">` : 
+                `<img class="partner-logo-img" src="${p.logo}" width="70" height="70" loading="lazy" decoding="async" alt="Logo partenaire" onclick="openFeteImageViewer('${p.entreprise.replace(/'/g, "\\'")}', '${p.logo}')" style="cursor: pointer; max-width: 100%; max-height: 100%; object-fit: contain;" title="Agrandir le logo">` : 
                 `<div class="partner-logo-placeholder">${p.entreprise.charAt(0)}</div>`;
                 
             const partnerActions = canWriteFete ? `
@@ -7152,6 +7161,12 @@ function initLogo() {
 function renderLogo(logoUrl, opacity) {
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = logoUrl;
+
+    const mobileHeaderLogo = document.getElementById("mobile-header-logo");
+    if (mobileHeaderLogo) mobileHeaderLogo.src = logoUrl;
+
+    const loginLogo = document.getElementById("login-logo-img");
+    if (loginLogo) loginLogo.src = logoUrl;
     
     const watermark = document.getElementById("main-bg-watermark");
     if (watermark) {

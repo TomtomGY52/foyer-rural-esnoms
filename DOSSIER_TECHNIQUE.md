@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.20`** (datée du *27 novembre 2026*).
+- **Version actuelle** : **`v8.21`** (datée du *28 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -201,6 +201,18 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Révocation Instantanée des Accès** : Lors de la suppression d'un profil, son mot de passe dans Supabase Auth est automatiquement brouillé avec une chaîne aléatoire cryptographique de 64 caractères (`REVOKED_...`), et sa fiche est supprimée de la table `profiles`, interdisant toute reconnexion future.
   - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
   - **Déconnexion Sécurisée Instantanée** : Déconnexion en 1 clic fermant la session Supabase, arrêtant les écoutes en temps réel et renvoyant l'utilisateur sur l'écran de connexion sans aucune fuite de données.
+
+### I. Optimisation Responsive Mobile & Suppression des Scintillements (v8.21)
+- **Élimination des Scintillements et Sauts d'Images** :
+  - Suppression de la directive superflue `transform: translateZ(0)` sur l'ensemble des cartes et conteneurs (`.glass-panel, .stat-card, .card, etc.`), qui provoquait sur mobile une prolifération de couches de composition GPU concurrentes (z-fighting) et des saccades/scintillements au défilement.
+  - Refonte du filigrane de fond (`#main-bg-watermark`) : passage en ancrage statique complet `position: fixed; inset: 0; width: 100%; height: 100%; transform: none !important;` au lieu des recalculs dynamiques `top: 50%/45%` et `translate(-50%, -50%) translateZ(0)` qui oscillaient à chaque escamotage de la barre d'adresse mobile.
+  - Attributs dimensionnels explicites (`width`, `height`, `loading="eager"`, `decoding="async"`) sur tous les logos et miniatures (`#sidebar-logo`, `#mobile-header-logo`, `#login-logo-img`, `.table-thumbnail`, `.partner-logo-img`) afin d'éradiquer tout saut de mise en page (CLS - Cumulative Layout Shift).
+  - Neutralisation des animations de redessin continu Chart.js lors des recalculs de viewport mobile (`animation: false`, `resizeDelay: 100`).
+- **Ergonomie et Mise en Page Mobile** :
+  - **Navigation et Sous-onglets** : Barre de sous-onglets comptables et bancaires scrollable horizontalement en swipe tactile naturel sans déborder ni casser la grille.
+  - **Tableaux et Données** : Maintien de l'affichage natif `display: table` avec conteneur `.table-responsive` dédié au défilement horizontal et largeur minimale de colonnes garantie (`min-width: 580px`), évitant l'écrasement des cellules.
+  - **En-têtes et Actions** : Empilement vertical harmonieux des titres et boutons d'actions en pleine largeur avec espacement optimisé (`gap: 8px`).
+  - **Modales et Formulaires** : Affichage plein écran adapté avec défilement interne sécurisé (`max-height: calc(100dvh - 20px)`), boutons d'action inversés et empilés pour une accessibilité maximale au pouce, et taille de police des champs verrouillée à 16px pour éliminer le zoom automatique intempestif sur iOS.
 
 ---
 

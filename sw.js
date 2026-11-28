@@ -1,11 +1,11 @@
-const CACHE_NAME = 'foyer-rural-cache-v8.20';
+const CACHE_NAME = 'foyer-rural-cache-v8.21';
 const ASSETS = [
   '/',
-  '/index.html?v=8.20',
-  '/index.css?v=8.20',
-  '/app.js?v=8.20',
-  '/lucide.min.js?v=8.20',
-  '/logo.png?v=8.20'
+  '/index.html?v=8.21',
+  '/index.css?v=8.21',
+  '/app.js?v=8.21',
+  '/lucide.min.js?v=8.21',
+  '/logo.png?v=8.21'
 ];
 
 // Install Event

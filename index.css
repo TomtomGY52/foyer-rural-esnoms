@@ -323,14 +323,27 @@ body {
     gap: 12px;
 }
 
+/* Stationary Background Watermark (No transform, no scroll jitter) */
+#main-bg-watermark {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-size: min(480px, 60vw);
+    background-repeat: no-repeat;
+    background-position: center;
+    pointer-events: none;
+    opacity: 0.05;
+    z-index: -1;
+    transform: none !important;
+    will-change: auto;
+}
+
 /* Cards & Surfaces -> Clean SaaS Card */
 .glass-panel, .stat-card, .metric-card, .card, .stand-card, .partner-card, .note-item-card, .invoice-container, .table-container, .card-table-wrapper {
     position: relative;
     z-index: 1;
     isolation: isolate;
-    transform: translateZ(0);
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
 }
 
 .glass-panel {
@@ -466,52 +479,55 @@ body {
 }
 
 @media (max-width: 768px) {
+    html, body {
+        overflow-x: hidden;
+        width: 100%;
+        -webkit-text-size-adjust: 100%;
+    }
     .app-container {
         flex-direction: column;
     }
     .sidebar {
-        position: fixed;
-        top: 60px;
-        left: 0;
-        transform: translateX(-100%);
-        width: 280px;
-        height: calc(100dvh - 60px);
-        height: calc(100vh - 60px);
-        background: var(--bg-surface);
-        z-index: 1000;
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-        will-change: transform;
-        box-shadow: 4px 0 12px rgba(0, 0, 0, 0.08);
-        border-right: 1px solid var(--border-color);
-        padding: 20px;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
+        position: fixed !important;
+        top: 60px !important;
+        left: 0 !important;
+        transform: translateX(-100%) !important;
+        width: min(290px, 85vw) !important;
+        height: calc(100dvh - 60px) !important;
+        height: calc(100vh - 60px) !important;
+        background-color: var(--bg-surface) !important;
+        z-index: 1000 !important;
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12) !important;
+        border-right: 1px solid var(--border-color) !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 20px 16px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
     }
     .sidebar.open {
-        transform: translateX(0);
+        transform: translateX(0) !important;
     }
     #sidebar-backdrop {
-        position: fixed;
-        top: 60px;
-        left: 0;
-        width: 100vw;
-        height: calc(100dvh - 60px);
-        height: calc(100vh - 60px);
-        background: rgba(15, 23, 42, 0.4);
-        z-index: 999;
+        position: fixed !important;
+        top: 60px !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: calc(100dvh - 60px) !important;
+        height: calc(100vh - 60px) !important;
+        background: rgba(15, 23, 42, 0.45) !important;
+        z-index: 999 !important;
         animation: fadeIn 0.15s ease-out;
-    }
-    .main-content {
-        padding: 16px;
-        margin-top: 60px;
-        width: 100%;
-        overflow-x: hidden;
+        backdrop-filter: blur(2px);
     }
     .mobile-header {
         display: flex !important;
         justify-content: space-between;
         align-items: center;
-        padding: 0 16px;
+        padding: 0 14px;
         height: 60px;
         background: var(--bg-surface);
         border-bottom: 1px solid var(--border-color);
@@ -520,50 +536,195 @@ body {
         left: 0;
         width: 100%;
         z-index: 1001;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
     }
-    .dashboard-sections {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-    /* Horizontal scrolling for tables on mobile so they don't break layout */
-    .table-container, .card-table-wrapper, table {
-        display: block;
-        width: 100%;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-    /* Adjust grid layouts on mobile */
-    .grid, .grid-3, .grid-4, .stats-grid, .stands-grid, .partners-grid {
-        grid-template-columns: 1fr !important;
-        gap: 16px !important;
-    }
-    /* Modals should fit mobile screens cleanly */
-    .modal-content {
-        width: 95% !important;
-        max-width: 95% !important;
-        margin: 10px auto !important;
-        padding: 16px !important;
-    }
-    .form-row {
-        flex-direction: column;
-        gap: 0;
+    .main-content {
+        padding: 14px 12px 48px 12px !important;
+        margin-top: 60px !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: calc(100dvh - 60px) !important;
+        min-height: calc(100vh - 60px) !important;
+        overflow-y: visible !important;
+        overflow-x: hidden !important;
     }
     #main-bg-watermark {
-        left: 50% !important;
-        top: 45% !important;
-        width: 300px !important;
-        height: 300px !important;
-        transform: translate(-50%, -50%) translateZ(0) !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        background-position: center center !important;
+        background-size: min(250px, 70vw) !important;
+        transform: none !important;
         opacity: 0.04 !important;
     }
+    .content-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 12px !important;
+        margin-bottom: 16px !important;
+    }
+    .content-header .header-title h1 {
+        font-size: 1.35rem !important;
+        line-height: 1.25 !important;
+    }
+    .content-header .header-title p {
+        font-size: 0.82rem !important;
+        line-height: 1.35 !important;
+    }
+    .content-header .header-actions {
+        width: 100% !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+    .content-header .header-actions .btn {
+        flex: 1 1 auto !important;
+        justify-content: center !important;
+        padding: 8px 12px !important;
+        font-size: 0.8rem !important;
+    }
+    .dashboard-metrics {
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)) !important;
+        gap: 10px !important;
+        margin-bottom: 16px !important;
+    }
+    .metric-card {
+        padding: 12px 14px !important;
+    }
+    .metric-value {
+        font-size: 1.25rem !important;
+    }
+    .metric-icon {
+        width: 36px !important;
+        height: 36px !important;
+    }
+    .dashboard-sections {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+    .glass-panel, .card {
+        padding: 14px 12px !important;
+        border-radius: 10px !important;
+    }
+    .grid, .grid-3, .grid-4, .stats-grid, .stands-grid, .partners-grid {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+    /* Sub navigation tabs: scrollable horizontally with smooth swipe */
+    .sub-tabs {
+        overflow-x: auto !important;
+        white-space: nowrap !important;
+        -webkit-overflow-scrolling: touch !important;
+        scrollbar-width: none !important;
+        gap: 6px !important;
+        padding-bottom: 8px !important;
+        margin-bottom: 14px !important;
+    }
+    .sub-tabs::-webkit-scrollbar {
+        display: none !important;
+    }
+    .sub-tab-btn {
+        flex-shrink: 0 !important;
+        padding: 6px 12px !important;
+        font-size: 0.8rem !important;
+    }
+    /* Horizontal scrolling for table containers */
+    .table-responsive, .table-container, .card-table-wrapper {
+        display: block !important;
+        width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        overscroll-behavior-x: contain !important;
+        border-radius: 8px !important;
+    }
+    .table-responsive table {
+        min-width: 580px !important;
+    }
+    #dash-recent-tx table {
+        min-width: 100% !important;
+    }
+    /* Modals should fit mobile screens cleanly */
+    .modal-overlay {
+        padding: 8px !important;
+    }
+    .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        padding: 16px !important;
+        max-height: calc(100dvh - 20px) !important;
+        max-height: calc(100vh - 20px) !important;
+        border-radius: 12px !important;
+    }
+    .modal-footer {
+        flex-direction: column-reverse !important;
+        gap: 8px !important;
+    }
+    .modal-footer .btn {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+    .form-row {
+        flex-direction: column !important;
+        gap: 12px !important;
+    }
+    .form-row .form-group {
+        width: 100% !important;
+        margin-bottom: 0 !important;
+    }
+    /* Form inputs: 16px font-size prevents iOS touch zoom jumping */
     input[type="text"],
     input[type="number"],
     input[type="date"],
     input[type="email"],
+    input[type="password"],
     select,
     textarea {
         font-size: 16px !important;
+    }
+    /* Login Screen mobile fitting */
+    #login-screen {
+        padding: 16px !important;
+        height: 100dvh !important;
+        height: 100vh !important;
+    }
+    .login-box {
+        padding: 24px 18px !important;
+        max-width: 100% !important;
+        border-radius: 12px !important;
+    }
+    /* Tennis calendar mobile responsiveness */
+    .calendar-nav {
+        gap: 6px !important;
+    }
+    .calendar-nav h2 {
+        font-size: 0.85rem !important;
+        text-align: center !important;
+        margin: 0 4px !important;
+        line-height: 1.3 !important;
+        word-break: break-word !important;
+    }
+    .tennis-calendar-container {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        margin-top: 12px !important;
+    }
+    .calendar-grid {
+        min-width: 720px !important;
+    }
+    /* Settings panel mobile column stack */
+    .settings-split-panel {
+        grid-template-columns: 1fr !important;
+        gap: 20px !important;
+    }
+    #form-invoice-emitter {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+    /* Meeting notes layout */
+    .notes-container {
+        grid-template-columns: 1fr !important;
+        height: auto !important;
     }
 }
 
@@ -1390,11 +1551,15 @@ tr:hover td {
     object-fit: cover;
     background: #f8fafc;
     transition: var(--transition);
+    contain: paint;
+    content-visibility: auto;
 }
 
-.table-thumbnail:hover {
-    transform: scale(1.05);
-    border-color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+    .table-thumbnail:hover {
+        transform: scale(1.05);
+        border-color: var(--primary);
+    }
 }
 
 .table-no-thumbnail {
@@ -1444,75 +1609,6 @@ tr:hover td {
     margin-bottom: 28px;
 }
 
-/* ============================================================================
-   --- MOBILE INTERFACE & LAYOUT CORRECTIONS ---
-   ============================================================================ */
-@media (max-width: 768px) {
-    /* Reset and fix mobile sidebar drawer */
-    .sidebar {
-        position: fixed !important;
-        top: 60px !important;
-        left: 0 !important;
-        transform: translateX(-100%) !important;
-        width: 280px !important;
-        height: calc(100dvh - 60px) !important;
-        height: calc(100vh - 60px) !important;
-        background-color: var(--bg-surface) !important;
-        z-index: 1000 !important;
-        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-        will-change: transform !important;
-        box-shadow: 4px 0 12px rgba(0, 0, 0, 0.08) !important;
-        border-radius: 0 !important;
-        border-right: 1px solid var(--border-color) !important;
-        border-left: none !important;
-        border-top: none !important;
-        border-bottom: none !important;
-        margin: 0 !important;
-        padding: 20px !important;
-        display: flex !important;
-        flex-direction: column !important;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch !important;
-    }
-    
-    .sidebar.open {
-        transform: translateX(0) !important;
-    }
-
-    /* Tennis week navigation overlap fix */
-    .calendar-nav {
-        gap: 8px !important;
-    }
-    .calendar-nav h2 {
-        font-size: 0.85rem !important;
-        text-align: center !important;
-        margin: 0 8px !important;
-        line-height: 1.3 !important;
-        word-break: break-word !important;
-    }
-    
-    /* Tennis grid column squeeze fix with horizontal scroll */
-    .tennis-calendar-container {
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch !important;
-        margin-top: 15px !important;
-    }
-    
-    .calendar-grid {
-        min-width: 750px !important;
-    }
-
-    /* Settings Panels Mobile Stack Fix */
-    .settings-split-panel {
-        grid-template-columns: 1fr !important;
-        gap: 24px !important;
-    }
-    
-    #form-invoice-emitter {
-        grid-template-columns: 1fr !important;
-        gap: 12px !important;
-    }
-}
 
 /* Settings Panels Layout (Desktop Default) */
 .settings-split-panel {
