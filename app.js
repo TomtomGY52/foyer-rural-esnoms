@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.22";
+const APP_VERSION = "8.23";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -3695,7 +3695,19 @@ function showManifestationDetails(id) {
     
     renderFeteRurale();
 
-    document.getElementById("manifestation-details-panel").style.display = "block";
+    const panel = document.getElementById("manifestation-details-panel");
+    if (panel) {
+        panel.style.display = "block";
+        setTimeout(() => {
+            panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+    }
+}
+
+function closeManifestationDetails() {
+    const panel = document.getElementById("manifestation-details-panel");
+    if (panel) panel.style.display = "none";
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function saveManifestation(e) {

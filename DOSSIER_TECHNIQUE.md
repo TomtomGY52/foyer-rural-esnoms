@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.22`** (datée du *28 novembre 2026*).
+- **Version actuelle** : **`v8.23`** (datée du *28 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -202,7 +202,14 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Bouton de Synchronisation Rétroactive en 1 Clic** : Bouton *« Synchroniser vers Supabase Auth »* dans l'interface permettant de provisionner en masse et de contrôler la conformité de l'ensemble des profils existants.
   - **Déconnexion Sécurisée Instantanée** : Déconnexion en 1 clic fermant la session Supabase, arrêtant les écoutes en temps réel et renvoyant l'utilisateur sur l'écran de connexion sans aucune fuite de données.
 
-### I. Optimisation Responsive Mobile & Élimination des Blocs Blancs et Saccades (v8.21 & v8.22)
+### I. Optimisation Responsive Mobile, Verrouillage Anti-Dérive & Suppression GPU (v8.21, v8.22, v8.23)
+- **Verrouillage Matériel du Viewport et Élimination Définitive des Dérives et Blocs Blancs (v8.23)** :
+  - **Suppression du filigrane sur mobile** : `#main-bg-watermark` passe en `display: none !important` sous 768px. Ce filigrane fixe en plein écran saturait la mémoire de tuilage du compositeur GPU sous Chromium/WebKit mobile lors des longs défilements, provoquant l'abandon de rastérisation et l'apparition de rectangles blancs (« blancs ») et saccades violentes (« ça saute »).
+  - **Suppression de `isolation: isolate`** sur toutes les cartes, libérant les couches GPU et permettant un rendu vectoriel direct sans surcharge mémoire.
+  - **Verrouillage de l'échelle du viewport** : `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">`, interdisant tout zoom ou pan horizontal intempestif sur mobile.
+  - **Neutralisation de l'élargissement de grille CSS (min-width: 0)** : Élimination de tous les styles inline `grid-template-columns` rigides (ex: 3 colonnes) sur `.dashboard-sections`, `.dashboard-metrics` et `.stands-grid`. Application stricte de `min-width: 0 !important; max-width: 100% !important;` sur tous les enfants de grilles et conteneurs pour empêcher un tableau intérieur d'élargir le canvas à 1600px.
+  - **Défilement tactile confiné pour les tableaux** : `touch-action: pan-x pan-y !important; overscroll-behavior-x: contain !important;` sur `.table-responsive`, garantissant que les swipes horizontaux restent strictement cantonnés au tableau sans jamais faire glisser l'écran ni l'en-tête.
+  - **Centrage fluide des détails de manifestation** : Lors du clic sur « Voir bilan analytique », scroll automatique doux vers le panneau de détails (`panel.scrollIntoView({ behavior: 'smooth' })`).
 - **Résolution des Échecs de Rastérisation GPU et des Blocs Blancs (v8.22)** :
   - Sur mobile, `body` conservait une hauteur contrainte `100vh` avec `overflow: hidden`, entrant en conflit avec le défilement de `.main-content`. Dans Chromium Android, ce conflit empêchait l'allocation normale des tuiles de rastérisation GPU dès que le défilement dépassait 100vh, laissant d'immenses blocs blancs non peints et des saccades violentes.
   - Rétablissement complet du modèle de défilement natif de la page : `html: height: 100%; overflow-y: auto`, `body: height: auto; min-height: 100%; display: block; overflow-y: auto`, assurant une rastérisation fluide et continue sans aucun trou blanc.
