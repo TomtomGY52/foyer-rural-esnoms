@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.26";
+const APP_VERSION = "8.27";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -838,7 +838,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.26";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.27";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -1496,6 +1496,9 @@ function setupNavigation() {
             } else if (tabId === "bilan") {
                 const bilanTable = document.getElementById("bilan-recettes-categories");
                 if (!bilanTable || bilanTable.children.length === 0) renderBilanAnnuel();
+            } else if (tabId === "reserve") {
+                const listBody = document.getElementById("produits-table-body");
+                if (!listBody || listBody.children.length === 0) renderProduitsList();
             } else if (tabId === "fete-rurale") {
                 const standsGrid = document.getElementById("fete-stands-grid");
                 if (!standsGrid || standsGrid.children.length === 0) renderFeteRurale();
@@ -3838,7 +3841,36 @@ function deleteManifestation(id) {
 // --- 10. STOCKS & BEVERAGES (RESERVE BOISSONS) ---
 // ============================================================================
 function renderProduitsList() {
+    // Calcul du total en euros de la réserve et des indicateurs de stock
+    let totalStockValue = 0;
+    let totalStockQuantity = 0;
+    let lowStockCount = 0;
+
+    (STATE.produits || []).forEach(p => {
+        const qty = Number(p.quantite_stock) || 0;
+        const price = Number(p.prix) || 0;
+        const seuil = Number(p.seuil_alerte) || 0;
+        totalStockValue += (qty * price);
+        totalStockQuantity += qty;
+        if (qty <= seuil) {
+            lowStockCount++;
+        }
+    });
+
+    const valEl = document.getElementById("reserve-total-valeur");
+    if (valEl) valEl.innerText = totalStockValue.toFixed(2) + " €";
+
+    const qtyEl = document.getElementById("reserve-total-quantite");
+    if (qtyEl) qtyEl.innerText = totalStockQuantity;
+
+    const refsEl = document.getElementById("reserve-total-produits");
+    if (refsEl) refsEl.innerText = (STATE.produits || []).length;
+
+    const alertEl = document.getElementById("reserve-stock-alerts");
+    if (alertEl) alertEl.innerText = lowStockCount;
+
     const listBody = document.getElementById("produits-table-body");
+    if (!listBody) return;
     listBody.innerHTML = "";
 
     if (STATE.produits.length === 0) {
@@ -7234,7 +7266,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.26";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.27";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -7253,8 +7285,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.26" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.26" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.27" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.27" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;

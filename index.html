@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.26">
+    <link rel="stylesheet" href="index.css?v=8.27">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.26">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.26">
-    <link rel="manifest" href="manifest.json?v=8.26">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.26">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.27">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.27">
+    <link rel="manifest" href="manifest.json?v=8.27">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.27">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.26')
+                navigator.serviceWorker.register('sw.js?v=8.27')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.26"></script>
+    <script src="lucide.min.js?v=8.27"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.26" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.27" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.26" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.27" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.26" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.27" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -890,6 +890,38 @@
                     </div>
                 </div>
 
+                <!-- Metrics Grid: Total Réserve en euros & indicateurs clés -->
+                <div class="dashboard-metrics" style="margin-bottom: 24px;">
+                    <div class="glass-panel metric-card primary">
+                        <div class="metric-info">
+                            <h3>Valeur Totale Réserve</h3>
+                            <div class="metric-value" id="reserve-total-valeur">0.00 €</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="coins"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card success">
+                        <div class="metric-info">
+                            <h3>Quantité Totale en Stock</h3>
+                            <div class="metric-value" id="reserve-total-quantite">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="beer"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card secondary">
+                        <div class="metric-info">
+                            <h3>Références Boissons</h3>
+                            <div class="metric-value" id="reserve-total-produits">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="clipboard-list"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card warning">
+                        <div class="metric-info">
+                            <h3>Alertes Stock Bas</h3>
+                            <div class="metric-value" id="reserve-stock-alerts">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="alert-triangle"></i></div>
+                    </div>
+                </div>
+
                 <div class="glass-panel">
                     <div class="table-responsive">
                         <table>
@@ -1028,13 +1060,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.26
+                            v8.27
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 29 novembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                ⚡ <strong>Optimisation GPU Mobile & Éradication des Blocs Blancs / Scintillements (v8.26)</strong> : Suppression intégrale de backdrop-filter et des flous GPU sur modales, barres et cartes (remplacement par fonds opaques/semi-opaques nets). Filigrane confiné hors du flux mobile sans filtre ni background-attachment: fixed. Header fixe isolé en compositing GPU dédié (transform: translateZ(0) / will-change: transform). Remplacement de transition-all par des transitions ciblées (couleurs, opacité). Tableaux stabilisés avec contain: paint et défilement tactile fluide. Sécurisation des souscriptions Supabase Realtime et suppression des re-rendus / démontages DOM superflus lors de la navigation.
+                                ⚡ <strong>Indicateurs & Total en Euros de la Réserve Boissons (v8.27)</strong> : Intégration en haut de l'onglet Boissons & Réserve d'un bandeau de synthèse complet affichant la valeur totale en euros du stock (valorisation en temps réel), la quantité globale d'unités en réserve, le nombre de références actives et le décompte des alertes de stock bas. Maintien des optimisations GPU mobiles et synchronisation réactive avec Supabase.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -2554,6 +2586,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.26"></script>
+    <script src="app.js?v=8.27"></script>
 </body>
 </html>
