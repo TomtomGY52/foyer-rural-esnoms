@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.25`** (datée du *28 novembre 2026*).
+- **Version actuelle** : **`v8.26`** (datée du *29 novembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -233,6 +233,22 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - Refonte du filigrane de fond (`#main-bg-watermark`) : passage en ancrage statique complet `position: fixed; inset: 0; width: 100%; height: 100%; transform: none !important;` au lieu des recalculs dynamiques `top: 50%/45%` et `translate(-50%, -50%) translateZ(0)` qui oscillaient à chaque escamotage de la barre d'adresse mobile.
   - Attributs dimensionnels explicites (`width`, `height`, `loading="eager"`, `decoding="async"`) sur tous les logos et miniatures (`#sidebar-logo`, `#mobile-header-logo`, `#login-logo-img`, `.table-thumbnail`, `.partner-logo-img`) afin d'éradiquer tout saut de mise en page (CLS - Cumulative Layout Shift).
   - Neutralisation des animations de redessin continu Chart.js lors des recalculs de viewport mobile (`animation: false`, `resizeDelay: 100`).
+
+### J. Optimisation GPU Mobile, Éradication des Blocs Blancs & Fluidification des Rendus (v8.26)
+- **Suppression Intégrale de `backdrop-filter` & Flous GPU** :
+  - Élimination de `backdrop-filter: blur(4px)` sur `.modal-overlay`, `.modal-content`, `.mobile-header`, `.sidebar`, `#sidebar-backdrop`, `.glass-panel` et les cartes, au profit de fonds solides ou semi-opaques classiques nets (`rgba(15, 23, 42, 0.55)`). Révocation explicite (`backdrop-filter: none !important; -webkit-backdrop-filter: none !important;`) prévenant la désactivation subite de tuiles GPU sous Chromium Android.
+- **Confinement & Optimisation du Filigrane de Fond (`#main-bg-watermark`)** :
+  - Ancrage statique dédié `position: fixed; inset: 0; pointer-events: none; z-index: -10;` sans aucun `background-attachment: fixed` (qui déclenchait des recalculs de texture à chaque frame de défilement). Neutralisation complète sur mobile (`display: none !important; background-image: none !important;`) dans le CSS et dans `renderLogo()`.
+- **Isolation du Header Fixe & Stabilisation des Conteneurs de Défilement** :
+  - Attribution stricte de `transform: translateZ(0) !important` et `will-change: transform !important` sur `.mobile-header` uniquement (barre supérieure fixe), stabilisant son calque de composition sans prolifération de couches GPU.
+  - Découplage complet des conteneurs de tableaux horizontaux (`.table-responsive`, `.table-container`, `.card-table-wrapper`) avec `-webkit-overflow-scrolling: touch`, `overscroll-behavior-x: contain` et isolation de rendu `contain: paint`. Aucune imbrication conflictuelle de `sticky`, `transform` et `backdrop-filter`.
+  - Application de `contain: layout` sur les sections majeures (`.tab-pane`, `.accounting-sub-pane`).
+- **Remplacement des Transitions Généralisées (`transition: all`) par des Transitions Ciblées** :
+  - Remplacement de la variable globale `--transition: all 0.2s ease-in-out` par des micro-transitions ciblées (`color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease`), ainsi que sur les zones de dépôt de fichiers Excel et relevés CSV, éliminant les reflows et recalculs de styles intempestifs.
+- **Sécurisation des Souscriptions Supabase Realtime & Optimisation des Rendus DOM** :
+  - Éradication des doubles et triples abonnements concurrents au démarrage (`onAuthStateChange` et `getSession()` exécutés simultanément) grâce à un verrou d'état (`isSupabaseSyncActive` / `currentSyncUserId`), et neutralisation du réabonnement destructif lors des rafraîchissements de token (`event === 'TOKEN_REFRESHED'`).
+  - Fluidification de la navigation par onglets (`setupNavigation`) : suppression des destructions et reconstructions DOM systématiques des tableaux lors d'un simple changement d'onglet si les données sont déjà montées.
+  - Remplacement de l'assignation itérative lente `listBody.innerHTML +=` dans les boucles forEach au profit d'accumulations de chaînes de caractères avec injection atomique unique, supprimant les freezes et décharges de mémoire du ramasse-miettes (GC).
 
 ---
 

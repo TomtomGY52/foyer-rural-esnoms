@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.25";
+const APP_VERSION = "8.26";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -785,13 +785,11 @@ function createSupabaseDbAdapter(supabaseClient) {
     };
 }
 
+let currentSyncUserId = null;
+let isSupabaseSyncActive = false;
+
 // Start continuous Supabase sync across collections
 function startSupabaseSync() {
-    activeCloudListeners.forEach(unsub => {
-        if (typeof unsub === 'function') unsub();
-    });
-    activeCloudListeners = [];
-
     // Ensure user is authenticated before syncing or displaying app
     const curUser = getCurrentUser();
     if (!curUser) {
@@ -801,6 +799,19 @@ function startSupabaseSync() {
         if (appContainer) appContainer.style.display = "none";
         return;
     }
+
+    // Prevent duplicate sync loops when already active for the current user
+    if (isSupabaseSyncActive && currentSyncUserId === curUser.id) {
+        return;
+    }
+
+    activeCloudListeners.forEach(unsub => {
+        if (typeof unsub === 'function') unsub();
+    });
+    activeCloudListeners = [];
+
+    currentSyncUserId = curUser.id;
+    isSupabaseSyncActive = true;
 
     // Ensure main app container is displayed and login screen hidden
     const loginScreen = document.getElementById("login-screen");
@@ -827,7 +838,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.25";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.26";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -910,8 +921,10 @@ function connectSupabase() {
                     STATE.masterAdminEmail = user.email.toLowerCase();
                     STATE.masterAdminEmailLoaded = true;
                 }
-                startSupabaseSync();
-                debouncedRefreshAllViews();
+                if (event !== 'TOKEN_REFRESHED') {
+                    startSupabaseSync();
+                    debouncedRefreshAllViews();
+                }
             } else {
                 // Strict logout / unauthenticated lock: hide all app contents
                 if (loginScreen) {
@@ -924,6 +937,8 @@ function connectSupabase() {
                     if (typeof unsub === 'function') unsub();
                 });
                 activeCloudListeners = [];
+                currentSyncUserId = null;
+                isSupabaseSyncActive = false;
                 STATE.currentUserProfile = null;
             }
         });
@@ -1153,6 +1168,8 @@ async function logoutUser() {
                     if (typeof unsub === 'function') unsub();
                 });
                 activeCloudListeners = [];
+                currentSyncUserId = null;
+                isSupabaseSyncActive = false;
 
                 // Masquage total et immédiat de l'application
                 const appContainer = document.querySelector(".app-container");
@@ -1466,17 +1483,22 @@ function setupNavigation() {
                 toggleSidebarMenu();
             }
             
-            // Special initialization on tab display
+            // Fluid tab display initialization (avoid tearing down already mounted DOM tables)
             if (tabId === "dashboard") {
-                renderDashboard();
+                if (financeChartInstance) financeChartInstance.resize();
+                if (categoryChartInstance) categoryChartInstance.resize();
             } else if (tabId === "adherents") {
-                renderAdherentsList();
+                const listBody = document.getElementById("adherents-table-body");
+                if (!listBody || listBody.children.length === 0) renderAdherentsList();
             } else if (tabId === "tennis") {
-                renderTennisCalendar();
+                const calGrid = document.getElementById("tennis-calendar-grid");
+                if (!calGrid || calGrid.children.length <= 8) renderTennisCalendar();
             } else if (tabId === "bilan") {
-                renderBilanAnnuel();
+                const bilanTable = document.getElementById("bilan-recettes-categories");
+                if (!bilanTable || bilanTable.children.length === 0) renderBilanAnnuel();
             } else if (tabId === "fete-rurale") {
-                renderFeteRurale();
+                const standsGrid = document.getElementById("fete-stands-grid");
+                if (!standsGrid || standsGrid.children.length === 0) renderFeteRurale();
             }
             
             safeCreateIcons();
@@ -1666,41 +1688,43 @@ function renderDashboard() {
 
     // 3. Render recent transactions in active period
     const recentTxBody = document.getElementById("dash-recent-transactions");
-    recentTxBody.innerHTML = "";
-    
-    const sortedTx = [...STATE.transactions]
-        .filter(t => isDateInPeriod(t.date_transaction, STATE.currentPeriod))
-        .sort((a,b) => new Date(b.date_transaction) - new Date(a.date_transaction))
-        .slice(0, 5);
-    if (sortedTx.length === 0) {
-        recentTxBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Aucune transaction récente</td></tr>`;
-    } else {
-        sortedTx.forEach(t => {
-            const dateStr = formatDateFrench(new Date(t.date_transaction));
-            let targetManifId = t.manifestation_id;
-            if (!targetManifId) {
-                const linkedExp = (STATE.feteRuraleExpenses || []).find(e => e.transaction_id === t.id || e.reserve_transaction_id === t.id);
-                if (linkedExp && linkedExp.manifestation_id) targetManifId = linkedExp.manifestation_id;
-            }
-            const isReallocated = t.type_flux === "Dépense" && (!!targetManifId || Number(t.montant) < 0);
-            const amountColor = (t.type_flux === "Recette" || isReallocated) ? "color: #059669;" : "color: var(--danger);";
-            const absAmt = Math.abs(Number(t.montant)).toFixed(2);
-            const displayAmt = isReallocated ? `-${absAmt} €` : `${t.type_flux === "Recette" ? "+" : "-"} ${absAmt} €`;
-            const cleanDesc = (t.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
-            let manifBadge = "";
-            if (targetManifId) {
-                const m = (STATE.manifestations || []).find(man => man.id === targetManifId);
-                const mName = m ? m.nom : "Manifestation";
-                manifBadge = ` <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.7rem; font-weight: 600;">🎪 ${mName} (Déduit)</span>`;
-            }
-            recentTxBody.innerHTML += `
-                <tr>
-                    <td>${dateStr}</td>
-                    <td>${cleanDesc}${manifBadge}</td>
-                    <td style="${amountColor} font-weight: 600;">${displayAmt}</td>
-                </tr>
-            `;
-        });
+    if (recentTxBody) {
+        const sortedTx = [...STATE.transactions]
+            .filter(t => isDateInPeriod(t.date_transaction, STATE.currentPeriod))
+            .sort((a,b) => new Date(b.date_transaction) - new Date(a.date_transaction))
+            .slice(0, 5);
+        if (sortedTx.length === 0) {
+            recentTxBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Aucune transaction récente</td></tr>`;
+        } else {
+            let txHtml = '';
+            sortedTx.forEach(t => {
+                const dateStr = formatDateFrench(new Date(t.date_transaction));
+                let targetManifId = t.manifestation_id;
+                if (!targetManifId) {
+                    const linkedExp = (STATE.feteRuraleExpenses || []).find(e => e.transaction_id === t.id || e.reserve_transaction_id === t.id);
+                    if (linkedExp && linkedExp.manifestation_id) targetManifId = linkedExp.manifestation_id;
+                }
+                const isReallocated = t.type_flux === "Dépense" && (!!targetManifId || Number(t.montant) < 0);
+                const amountColor = (t.type_flux === "Recette" || isReallocated) ? "color: #059669;" : "color: var(--danger);";
+                const absAmt = Math.abs(Number(t.montant)).toFixed(2);
+                const displayAmt = isReallocated ? `-${absAmt} €` : `${t.type_flux === "Recette" ? "+" : "-"} ${absAmt} €`;
+                const cleanDesc = (t.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
+                let manifBadge = "";
+                if (targetManifId) {
+                    const m = (STATE.manifestations || []).find(man => man.id === targetManifId);
+                    const mName = m ? m.nom : "Manifestation";
+                    manifBadge = ` <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.7rem; font-weight: 600;">🎪 ${mName} (Déduit)</span>`;
+                }
+                txHtml += `
+                    <tr>
+                        <td>${dateStr}</td>
+                        <td>${cleanDesc}${manifBadge}</td>
+                        <td style="${amountColor} font-weight: 600;">${displayAmt}</td>
+                    </tr>
+                `;
+            });
+            recentTxBody.innerHTML = txHtml;
+        }
     }
 
     // 4. Render charts
@@ -1709,11 +1733,12 @@ function renderDashboard() {
 
 function renderDashboardAlerts(lowStocks, activeMembers) {
     const alertsList = document.getElementById("dash-alerts-list");
-    alertsList.innerHTML = "";
+    if (!alertsList) return;
+    let alertsHtml = '';
 
     // Stock alert
     if (lowStocks > 0) {
-        alertsList.innerHTML += `
+        alertsHtml += `
             <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <i data-lucide="beer" style="color: var(--warning);"></i>
@@ -1730,7 +1755,7 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
     // Overdue cotisations alerts
     const unpaidMembers = STATE.adherents.filter(a => !a.cotisation_a_jour);
     if (unpaidMembers.length > 0) {
-        alertsList.innerHTML += `
+        alertsHtml += `
             <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <i data-lucide="users" style="color: var(--danger);"></i>
@@ -1747,7 +1772,7 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
     // Unpaid transactions alerts in active period
     const unpaidTransactionsCount = STATE.transactions.filter(t => !t.paye && isDateInPeriod(t.date_transaction, STATE.currentPeriod)).length;
     if (unpaidTransactionsCount > 0) {
-        alertsList.innerHTML += `
+        alertsHtml += `
             <div style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <i data-lucide="clock" style="color: var(--primary);"></i>
@@ -1761,9 +1786,11 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
         `;
     }
 
-    if (alertsList.innerHTML === "") {
-        alertsList.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">Aucune alerte en cours. Le Foyer est parfaitement géré !</div>`;
+    if (!alertsHtml) {
+        alertsHtml = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">Aucune alerte en cours. Le Foyer est parfaitement géré !</div>`;
     }
+
+    alertsList.innerHTML = alertsHtml;
 }
 
 function renderDashboardCharts() {
@@ -1977,6 +2004,7 @@ function renderAdherentsList() {
         return;
     }
 
+    let rowsHtml = '';
     filtered.forEach(a => {
         const dateStr = a.date_adhesion ? formatDateFrench(new Date(a.date_adhesion)) : '--';
         const upToDate = isAdherentCotisationUpToDate(a);
@@ -1993,7 +2021,7 @@ function renderAdherentsList() {
             ? `<span style="font-weight: 600;">${nomFormatted.toUpperCase()}</span> ${prenomFormatted}`.trim()
             : '--';
 
-        listBody.innerHTML += `
+        rowsHtml += `
             <tr>
                 <td style="font-weight: 600; color: var(--text-muted); font-family: monospace;">${a.numero_adherent || '--'}</td>
                 <td style="font-weight: 500;">${displayName}</td>
@@ -2025,6 +2053,7 @@ function renderAdherentsList() {
             </tr>
         `;
     });
+    listBody.innerHTML = rowsHtml;
     
     safeCreateIcons();
     updateSortIndicators('adherents');
@@ -2289,23 +2318,24 @@ function changeWeek(direction) {
 
 function renderTennisCalendar() {
     const grid = document.getElementById("tennis-calendar-grid");
-    grid.innerHTML = "";
+    if (!grid) return;
+    let gridHtml = '';
 
     // 1. Time header cell
-    grid.innerHTML += `<div class="calendar-header-cell time-header">Heure</div>`;
+    gridHtml += `<div class="calendar-header-cell time-header">Heure</div>`;
     
     // 2. Day header cells (Mon - Sun)
     const daysShort = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
     for (let i = 0; i < 7; i++) {
         const dayDate = addDays(currentWeekStartDate, i);
         const dayLabel = daysShort[i] + " " + dayDate.getDate() + "/" + (dayDate.getMonth() + 1);
-        grid.innerHTML += `<div class="calendar-header-cell">${dayLabel}</div>`;
+        gridHtml += `<div class="calendar-header-cell">${dayLabel}</div>`;
     }
 
     // 3. Grid slots (8:00 to 20:00)
     for (let hour = 8; hour <= 20; hour++) {
         // Time label column cell
-        grid.innerHTML += `<div class="calendar-time-cell">${hour}h00</div>`;
+        gridHtml += `<div class="calendar-time-cell">${hour}h00</div>`;
         
         // Cells for each of the 7 days
         for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
@@ -2318,14 +2348,14 @@ function renderTennisCalendar() {
             if (booking) {
                 const member = STATE.adherents.find(a => a.id === booking.adherent_id);
                 const memberName = member ? `${member.prenom} ${member.nom}` : "Adhérent inconnu";
-                grid.innerHTML += `
+                gridHtml += `
                     <div class="calendar-day-cell booked" onclick="deleteTennisBooking('${booking.id}')" title="Cliquer pour supprimer la réservation">
                         <span>Réservé</span>
                         <span class="booked-adherent">${memberName}</span>
                     </div>
                 `;
             } else {
-                grid.innerHTML += `
+                gridHtml += `
                     <div class="calendar-day-cell" onclick="openTennisBookingModal('${slotDateStr}', '${slotHourStr}')" title="Cliquer pour réserver">
                         +
                     </div>
@@ -2333,6 +2363,7 @@ function renderTennisCalendar() {
             }
         }
     }
+    grid.innerHTML = gridHtml;
 }
 
 function openTennisBookingModal(dateStr, hourStr) {
@@ -2461,6 +2492,7 @@ function renderGeneralExpensesList() {
         return 0;
     });
 
+    let expRowsHtml = '';
     filtered.forEach(t => {
         const dateStr = formatDateFrench(new Date(t.date_transaction));
         const cat = STATE.categories.find(c => c.id === t.categorie_id);
@@ -2530,7 +2562,7 @@ function renderGeneralExpensesList() {
             rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleTransactionRapproche('${t.id}', event)" title="Transaction rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
         }
 
-        listBody.innerHTML += `
+        expRowsHtml += `
             <tr>
                 <td>${dateStr}</td>
                 <td>${catLabel}</td>
@@ -2560,6 +2592,7 @@ function renderGeneralExpensesList() {
             </tr>
         `;
     });
+    listBody.innerHTML = expRowsHtml;
     
     safeCreateIcons();
     updateSortIndicators('depenses');
@@ -2616,6 +2649,7 @@ function renderGeneralReceiptsList() {
         return;
     }
 
+    let recRowsHtml = '';
     filtered.forEach(t => {
         const dateStr = formatDateFrench(new Date(t.date_transaction));
         const cat = STATE.categories.find(c => c.id === t.categorie_id);
@@ -2663,7 +2697,7 @@ function renderGeneralReceiptsList() {
             rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleTransactionRapproche('${t.id}', event)" title="Transaction rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
         }
 
-        listBody.innerHTML += `
+        recRowsHtml += `
             <tr>
                 <td>${dateStr}</td>
                 <td>${catLabel}</td>
@@ -2693,6 +2727,7 @@ function renderGeneralReceiptsList() {
             </tr>
         `;
     });
+    listBody.innerHTML = recRowsHtml;
     
     safeCreateIcons();
     updateSortIndicators('recettes');
@@ -3306,56 +3341,65 @@ function renderBilanAnnuel() {
 
     // 3. Render Recettes Categories table
     const recCatTable = document.getElementById("bilan-recettes-categories");
-    recCatTable.innerHTML = "";
-    if (Object.keys(catRecTotals).length === 0) {
-        recCatTable.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted); text-align: center;">Aucune recette enregistrée</td></tr>`;
-    } else {
-        Object.keys(catRecTotals).forEach(name => {
-            recCatTable.innerHTML += `
-                <tr>
-                    <td>${name}</td>
-                    <td style="font-weight: 600; text-align: right; color: var(--secondary);">${catRecTotals[name].toFixed(2)} €</td>
-                </tr>
-            `;
-        });
+    if (recCatTable) {
+        if (Object.keys(catRecTotals).length === 0) {
+            recCatTable.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted); text-align: center;">Aucune recette enregistrée</td></tr>`;
+        } else {
+            let rHtml = '';
+            Object.keys(catRecTotals).forEach(name => {
+                rHtml += `
+                    <tr>
+                        <td>${name}</td>
+                        <td style="font-weight: 600; text-align: right; color: var(--secondary);">${catRecTotals[name].toFixed(2)} €</td>
+                    </tr>
+                `;
+            });
+            recCatTable.innerHTML = rHtml;
+        }
     }
 
     // 4. Render Depenses Categories table
     const depCatTable = document.getElementById("bilan-depenses-categories");
-    depCatTable.innerHTML = "";
-    if (Object.keys(catDepTotals).length === 0) {
-        depCatTable.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted); text-align: center;">Aucune dépense enregistrée</td></tr>`;
-    } else {
-        Object.keys(catDepTotals).forEach(name => {
-            depCatTable.innerHTML += `
-                <tr>
-                    <td>${name}</td>
-                    <td style="font-weight: 600; text-align: right; color: var(--danger);">${catDepTotals[name].toFixed(2)} €</td>
-                </tr>
-            `;
-        });
+    if (depCatTable) {
+        if (Object.keys(catDepTotals).length === 0) {
+            depCatTable.innerHTML = `<tr><td colspan="2" style="color: var(--text-muted); text-align: center;">Aucune dépense enregistrée</td></tr>`;
+        } else {
+            let dHtml = '';
+            Object.keys(catDepTotals).forEach(name => {
+                dHtml += `
+                    <tr>
+                        <td>${name}</td>
+                        <td style="font-weight: 600; text-align: right; color: var(--danger);">${catDepTotals[name].toFixed(2)} €</td>
+                    </tr>
+                `;
+            });
+            depCatTable.innerHTML = dHtml;
+        }
     }
 
     // 5. Render Manifestations list
     const manifSummaryTable = document.getElementById("bilan-manifestations-summary");
-    manifSummaryTable.innerHTML = "";
-    if (Object.keys(manifTotals).length === 0) {
-        manifSummaryTable.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted); text-align: center;">Aucune manifestation liée à des flux financiers</td></tr>`;
-    } else {
-        Object.keys(manifTotals).forEach(id => {
-            const m = manifTotals[id];
-            const mNet = m.recettes - m.depenses;
-            const netColor = mNet >= 0 ? "color: var(--secondary);" : "color: var(--danger);";
-            manifSummaryTable.innerHTML += `
-                <tr>
-                    <td style="font-weight: 500;">${m.nom}</td>
-                    <td>${formatDateFrench(new Date(m.date))}</td>
-                    <td style="color: var(--secondary);">${m.recettes.toFixed(2)} €</td>
-                    <td style="color: var(--danger);">${m.depenses.toFixed(2)} €</td>
-                    <td style="${netColor} font-weight: 600;">${mNet.toFixed(2)} €</td>
-                </tr>
-            `;
-        });
+    if (manifSummaryTable) {
+        if (Object.keys(manifTotals).length === 0) {
+            manifSummaryTable.innerHTML = `<tr><td colspan="5" style="color: var(--text-muted); text-align: center;">Aucune manifestation liée à des flux financiers</td></tr>`;
+        } else {
+            let mHtml = '';
+            Object.keys(manifTotals).forEach(id => {
+                const m = manifTotals[id];
+                const mNet = m.recettes - m.depenses;
+                const netColor = mNet >= 0 ? "color: var(--secondary);" : "color: var(--danger);";
+                mHtml += `
+                    <tr>
+                        <td style="font-weight: 500;">${m.nom}</td>
+                        <td>${formatDateFrench(new Date(m.date))}</td>
+                        <td style="color: var(--secondary);">${m.recettes.toFixed(2)} €</td>
+                        <td style="color: var(--danger);">${m.depenses.toFixed(2)} €</td>
+                        <td style="${netColor} font-weight: 600;">${mNet.toFixed(2)} €</td>
+                    </tr>
+                `;
+            });
+            manifSummaryTable.innerHTML = mHtml;
+        }
     }
 
     // 6. Set headers totals
@@ -3602,13 +3646,14 @@ function renderManifestationsList() {
         return 0;
     });
 
+    let manifRowsHtml = '';
     list.forEach(m => {
         const rSum = m.recettes;
         const dSum = m.depenses;
         const net = m.bilan;
         const netColor = net >= 0 ? "color: var(--secondary);" : "color: var(--danger);";
         
-        listBody.innerHTML += `
+        manifRowsHtml += `
             <tr>
                 <td style="font-weight: 500;">${m.nom || 'Sans titre'}</td>
                 <td>${m.date_debut ? formatDateFrench(new Date(m.date_debut)) : '-'}</td>
@@ -3636,6 +3681,7 @@ function renderManifestationsList() {
             </tr>
         `;
     });
+    listBody.innerHTML = manifRowsHtml;
 
     safeCreateIcons();
     updateSortIndicators('manifestations');
@@ -3827,6 +3873,7 @@ function renderProduitsList() {
         return 0;
     });
 
+    let prodRowsHtml = '';
     list.forEach(p => {
         const isCritical = p.quantite_stock <= p.seuil_alerte;
         const statusBadgeClass = isCritical ? 'badge-danger' : 'badge-success';
@@ -3837,7 +3884,7 @@ function renderProduitsList() {
         const percent = Math.min(100, (p.quantite_stock / doubleSeuil) * 100);
         const progressFillColor = isCritical ? 'var(--danger)' : 'var(--secondary)';
         
-        listBody.innerHTML += `
+        prodRowsHtml += `
             <tr class="stock-item-row-tr">
                 <td style="font-weight: 500;">${p.nom_boisson}</td>
                 <td>${Number(p.prix).toFixed(2)} €</td>
@@ -3864,6 +3911,7 @@ function renderProduitsList() {
             </tr>
         `;
     });
+    listBody.innerHTML = prodRowsHtml;
 
     safeCreateIcons();
     updateSortIndicators('produits');
@@ -4141,6 +4189,7 @@ function renderInvestissementsList() {
         return 0;
     });
 
+    let invRowsHtml = '';
     list.forEach(inv => {
         const dateAchat = new Date(inv.date_acquisition);
         const dateStr = formatDateFrench(dateAchat);
@@ -4150,7 +4199,7 @@ function renderInvestissementsList() {
         
         const durationStr = duration > 0 ? `${duration} ans` : "Non amorti";
 
-        listBody.innerHTML += `
+        invRowsHtml += `
             <tr>
                 <td style="font-weight: 500;">${inv.libelle}</td>
                 <td>${dateStr}</td>
@@ -4171,6 +4220,7 @@ function renderInvestissementsList() {
             </tr>
         `;
     });
+    listBody.innerHTML = invRowsHtml;
 
     safeCreateIcons();
     updateSortIndicators('investissements');
@@ -4312,15 +4362,17 @@ function renderNotesList() {
         return;
     }
 
+    let notesHtml = '';
     sortedNotes.forEach(n => {
         const activeClass = selectedNoteId === n.id ? "active" : "";
-        listBody.innerHTML += `
+        notesHtml += `
             <div class="note-item-card ${activeClass}" onclick="selectNote('${n.id}')">
                 <h3>${n.titre}</h3>
                 <div class="note-date">${formatDateFrench(new Date(n.date_reunion))}</div>
             </div>
         `;
     });
+    listBody.innerHTML = notesHtml;
 }
 
 function selectNote(id) {
@@ -6683,32 +6735,33 @@ function renderFeteRurale() {
     // Render Dashboard Tables
     const dashRecBody = document.getElementById("manif-dash-recettes-breakdown");
     if (dashRecBody) {
-        dashRecBody.innerHTML = "";
         const keys = Object.keys(totalRecList);
         if (keys.length === 0) {
             dashRecBody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: var(--text-muted); padding: 12px;">Aucune recette</td></tr>`;
         } else {
+            let dRecHtml = '';
             keys.forEach(k => {
-                dashRecBody.innerHTML += `
+                dRecHtml += `
                     <tr>
                         <td style="font-weight: 500;">${k}</td>
                         <td style="text-align: right; font-weight: 600; color: var(--secondary);">${totalRecList[k].toFixed(2)} €</td>
                     </tr>
                 `;
             });
+            dashRecBody.innerHTML = dRecHtml;
         }
     }
 
     const dashDepBody = document.getElementById("manif-dash-depenses-breakdown");
     if (dashDepBody) {
-        dashDepBody.innerHTML = "";
         const keys = Object.keys(totalDepList);
         if (keys.length === 0) {
             dashDepBody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: var(--text-muted); padding: 12px;">Aucune dépense</td></tr>`;
         } else {
+            let dDepHtml = '';
             keys.forEach(k => {
                 const safeKey = k.replace(/'/g, "\\'");
-                dashDepBody.innerHTML += `
+                dDepHtml += `
                     <tr class="category-expense-row" style="cursor: pointer;" onmouseenter="showCategoryExpensesPopover(event, '${safeKey}')" onmouseleave="hideCategoryExpensesPopover()" onclick="showCategoryExpensesPopover(event, '${safeKey}')">
                         <td style="font-weight: 500; display: flex; align-items: center; justify-content: space-between;">
                             <span>${k}</span>
@@ -6718,6 +6771,7 @@ function renderFeteRurale() {
                     </tr>
                 `;
             });
+            dashDepBody.innerHTML = dDepHtml;
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
     }
@@ -6830,262 +6884,270 @@ function renderFeteRurale() {
     
     // 2. Render stands cards
     const standsGrid = document.getElementById("fete-stands-grid");
-    standsGrid.innerHTML = "";
-    
-    if (stands.length === 0) {
-        standsGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 32px;">Aucun stand enregistré pour cette manifestation.</div>`;
-    } else {
-        stands.forEach(s => {
-            let standRec = 0;
-            receipts.forEach(r => {
-                if (r.stand_id === s.id) {
-                    standRec += Number(r.montant) || 0;
-                }
+    if (standsGrid) {
+        if (stands.length === 0) {
+            standsGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 32px;">Aucun stand enregistré pour cette manifestation.</div>`;
+        } else {
+            let standsHtml = '';
+            stands.forEach(s => {
+                let standRec = 0;
+                receipts.forEach(r => {
+                    if (r.stand_id === s.id) {
+                        standRec += Number(r.montant) || 0;
+                    }
+                });
+                const standNet = standRec - Number(s.fond_de_caisse);
+                const netColor = standNet > 0 ? "color: var(--secondary);" : (standNet < 0 ? "color: var(--danger);" : "");
+                
+                const recupererBtn = canWriteFete ? `
+                            <button class="btn btn-success btn-sm" onclick="openFeteReceiptModalForStand('${s.id}')" title="Récupérer de l'argent">
+                                <i data-lucide="plus" style="width: 14px; height: 14px; margin-right: 4px;"></i> Récupérer
+                            </button>` : "";
+                const standActions = canWriteFete ? `
+                        <div class="stand-card-actions">
+                            <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteStand('${s.id}')" title="Modifier">
+                                <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                            </button>
+                            <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFeteStand('${s.id}')" title="Supprimer">
+                                <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                            </button>
+                        </div>` : "";
+                
+                standsHtml += `
+                    <div class="stand-card">
+                        <div class="stand-card-header">
+                            <div class="stand-card-title">${s.nom}</div>
+                            ${recupererBtn}
+                        </div>
+                        <div class="stand-card-metrics">
+                            <div class="stand-metric-row">
+                                <span class="metric-label">Fond de Caisse :</span>
+                                <span class="metric-val">${Number(s.fond_de_caisse).toFixed(2)} €</span>
+                            </div>
+                            <div class="stand-metric-row">
+                                <span class="metric-label">Recettes :</span>
+                                <span class="metric-val" style="color: var(--secondary);">${standRec.toFixed(2)} €</span>
+                            </div>
+                            <div class="stand-metric-row profit">
+                                <span class="metric-label">Bénéfice Net :</span>
+                                <span class="metric-val" style="${netColor} font-weight: 600;">${standNet.toFixed(2)} €</span>
+                            </div>
+                        </div>
+                        ${standActions}
+                    </div>
+                `;
             });
-            const standNet = standRec - Number(s.fond_de_caisse);
-            const netColor = standNet > 0 ? "color: var(--secondary);" : (standNet < 0 ? "color: var(--danger);" : "");
-            
-            const recupererBtn = canWriteFete ? `
-                        <button class="btn btn-success btn-sm" onclick="openFeteReceiptModalForStand('${s.id}')" title="Récupérer de l'argent">
-                            <i data-lucide="plus" style="width: 14px; height: 14px; margin-right: 4px;"></i> Récupérer
-                        </button>` : "";
-            const standActions = canWriteFete ? `
-                    <div class="stand-card-actions">
-                        <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteStand('${s.id}')" title="Modifier">
-                            <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
-                        </button>
-                        <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFeteStand('${s.id}')" title="Supprimer">
-                            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                        </button>
-                    </div>` : "";
-            
-            standsGrid.innerHTML += `
-                <div class="stand-card">
-                    <div class="stand-card-header">
-                        <div class="stand-card-title">${s.nom}</div>
-                        ${recupererBtn}
-                    </div>
-                    <div class="stand-card-metrics">
-                        <div class="stand-metric-row">
-                            <span class="metric-label">Fond de Caisse :</span>
-                            <span class="metric-val">${Number(s.fond_de_caisse).toFixed(2)} €</span>
-                        </div>
-                        <div class="stand-metric-row">
-                            <span class="metric-label">Recettes :</span>
-                            <span class="metric-val" style="color: var(--secondary);">${standRec.toFixed(2)} €</span>
-                        </div>
-                        <div class="stand-metric-row profit">
-                            <span class="metric-label">Bénéfice Net :</span>
-                            <span class="metric-val" style="${netColor} font-weight: 600;">${standNet.toFixed(2)} €</span>
-                        </div>
-                    </div>
-                    ${standActions}
-                </div>
-            `;
-        });
+            standsGrid.innerHTML = standsHtml;
+        }
     }
     
     // 3. Render receipts history table
     const receiptsTable = document.getElementById("fete-receipts-table-body");
-    receiptsTable.innerHTML = "";
-    
-    if (receipts.length === 0) {
-        receiptsTable.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune récupération de caisse enregistrée</td></tr>`;
-    } else {
-        const sortedRecs = [...receipts].sort((a, b) => new Date(b.date) - new Date(a.date));
-        sortedRecs.forEach(r => {
-            const stand = STATE.feteRuraleStands.find(s => s.id === r.stand_id);
-            const standName = stand ? stand.nom : "Stand inconnu";
-            const rMoyen = r.moyen_payement || "Espèces";
-            const rMoyenInfo = r.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${r.moyen_payement_info}</small>` : "";
-            let rapReceiptBadge = "";
-            if (isTransactionRapproche(r)) {
-                rapReceiptBadge = `<br><span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.73rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; margin-top: 3px;" onclick="toggleFeteReceiptRapproche('${r.id}', event)" title="Recette rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i> Rapproché</span>`;
-            }
-            const receiptActions = canWriteFete ? `
-                        <div style="display: flex; gap: 8px;">
-                            <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteReceipt('${r.id}')" title="Modifier">
-                                <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
-                            </button>
-                            <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFeteReceipt('${r.id}')" title="Supprimer">
-                                <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                            </button>
-                        </div>` : `<span style="color: var(--text-muted);">--</span>`;
-            receiptsTable.innerHTML += `
-                <tr>
-                    <td>${formatDateFrench(new Date(r.date))}</td>
-                    <td style="font-weight: 500;">${standName}</td>
-                    <td style="color: var(--secondary); font-weight: 600;">${Number(r.montant).toFixed(2)} €</td>
-                    <td>${rMoyen}${rMoyenInfo}${rapReceiptBadge}</td>
-                    <td>${r.comment || '<span style="color: var(--text-muted);">--</span>'}</td>
-                    <td>
-                        ${receiptActions}
-                    </td>
-                </tr>
-            `;
-        });
+    if (receiptsTable) {
+        if (receipts.length === 0) {
+            receiptsTable.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune récupération de caisse enregistrée</td></tr>`;
+        } else {
+            const sortedRecs = [...receipts].sort((a, b) => new Date(b.date) - new Date(a.date));
+            let rTableHtml = '';
+            sortedRecs.forEach(r => {
+                const stand = STATE.feteRuraleStands.find(s => s.id === r.stand_id);
+                const standName = stand ? stand.nom : "Stand inconnu";
+                const rMoyen = r.moyen_payement || "Espèces";
+                const rMoyenInfo = r.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${r.moyen_payement_info}</small>` : "";
+                let rapReceiptBadge = "";
+                if (isTransactionRapproche(r)) {
+                    rapReceiptBadge = `<br><span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.73rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; margin-top: 3px;" onclick="toggleFeteReceiptRapproche('${r.id}', event)" title="Recette rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i> Rapproché</span>`;
+                }
+                const receiptActions = canWriteFete ? `
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteReceipt('${r.id}')" title="Modifier">
+                                    <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                                </button>
+                                <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFeteReceipt('${r.id}')" title="Supprimer">
+                                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                                </button>
+                            </div>` : `<span style="color: var(--text-muted);">--</span>`;
+                rTableHtml += `
+                    <tr>
+                        <td>${formatDateFrench(new Date(r.date))}</td>
+                        <td style="font-weight: 500;">${standName}</td>
+                        <td style="color: var(--secondary); font-weight: 600;">${Number(r.montant).toFixed(2)} €</td>
+                        <td>${rMoyen}${rMoyenInfo}${rapReceiptBadge}</td>
+                        <td>${r.comment || '<span style="color: var(--text-muted);">--</span>'}</td>
+                        <td>
+                            ${receiptActions}
+                        </td>
+                    </tr>
+                `;
+            });
+            receiptsTable.innerHTML = rTableHtml;
+        }
     }
     
     // 4. Render expenses table
     const expensesTable = document.getElementById("fete-expenses-table-body");
-    expensesTable.innerHTML = "";
-    
-    // Calculate total expenses for the badge
-    let sumExpenses = 0;
-    expenses.forEach(e => {
-        sumExpenses += Math.abs(Number(e.montant)) || 0;
-    });
-    const expTotalBadge = document.getElementById("fete-expenses-total-badge");
-    if (expTotalBadge) {
-        expTotalBadge.innerText = `Total : ${sumExpenses.toFixed(2)} €`;
-    }
-    
-    if (expenses.length === 0) {
-        expensesTable.innerHTML = `<tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune dépense enregistrée</td></tr>`;
-    } else {
-        const sortField = SORTS.manifestationExpenses.field;
-        const sortDirection = SORTS.manifestationExpenses.direction === 'asc' ? 1 : -1;
-        const sortedExps = [...expenses].sort((a, b) => {
-            let valA, valB;
-            if (sortField === 'date') {
-                valA = new Date(a.date);
-                valB = new Date(b.date);
-            } else if (sortField === 'montant' || sortField === 'paye') {
-                valA = Math.abs(Number(a[sortField])) || 0;
-                valB = Math.abs(Number(b[sortField])) || 0;
-            } else {
-                valA = (a[sortField] || "").toString().toLowerCase();
-                valB = (b[sortField] || "").toString().toLowerCase();
-            }
-            if (valA < valB) return -1 * sortDirection;
-            if (valA > valB) return 1 * sortDirection;
-            return 0;
+    if (expensesTable) {
+        // Calculate total expenses for the badge
+        let sumExpenses = 0;
+        expenses.forEach(e => {
+            sumExpenses += Math.abs(Number(e.montant)) || 0;
         });
-        sortedExps.forEach(e => {
-            const paidBadge = e.paye ? 
-                `<span class="badge badge-success" style="cursor: pointer;" onclick="toggleFeteExpensePaid('${e.id}', event)" title="Statut de paiement (Cliquer pour basculer)">Payé</span>` : 
-                `<span class="badge badge-danger" style="cursor: pointer;" onclick="toggleFeteExpensePaid('${e.id}', event)" title="Statut de paiement (Cliquer pour basculer)">À payer</span>`;
+        const expTotalBadge = document.getElementById("fete-expenses-total-badge");
+        if (expTotalBadge) {
+            expTotalBadge.innerText = `Total : ${sumExpenses.toFixed(2)} €`;
+        }
+        
+        if (expenses.length === 0) {
+            expensesTable.innerHTML = `<tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune dépense enregistrée</td></tr>`;
+        } else {
+            const sortField = SORTS.manifestationExpenses.field;
+            const sortDirection = SORTS.manifestationExpenses.direction === 'asc' ? 1 : -1;
+            const sortedExps = [...expenses].sort((a, b) => {
+                let valA, valB;
+                if (sortField === 'date') {
+                    valA = new Date(a.date);
+                    valB = new Date(b.date);
+                } else if (sortField === 'montant' || sortField === 'paye') {
+                    valA = Math.abs(Number(a[sortField])) || 0;
+                    valB = Math.abs(Number(b[sortField])) || 0;
+                } else {
+                    valA = (a[sortField] || "").toString().toLowerCase();
+                    valB = (b[sortField] || "").toString().toLowerCase();
+                }
+                if (valA < valB) return -1 * sortDirection;
+                if (valA > valB) return 1 * sortDirection;
+                return 0;
+            });
+            let expTableHtml = '';
+            sortedExps.forEach(e => {
+                const paidBadge = e.paye ? 
+                    `<span class="badge badge-success" style="cursor: pointer;" onclick="toggleFeteExpensePaid('${e.id}', event)" title="Statut de paiement (Cliquer pour basculer)">Payé</span>` : 
+                    `<span class="badge badge-danger" style="cursor: pointer;" onclick="toggleFeteExpensePaid('${e.id}', event)" title="Statut de paiement (Cliquer pour basculer)">À payer</span>`;
 
-            let rapBadge = "";
-            if (isTransactionRapproche(e)) {
-                rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleFeteExpenseRapproche('${e.id}', event)" title="Dépense rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
-            }
-                
-            const scanBtn = e.scan ? 
-                `<img class="table-thumbnail" src="${e.scan}" width="32" height="32" loading="lazy" decoding="async" alt="Scan justificatif" onclick="openFeteImageViewer('${e.description.replace(/'/g, "\\'")}', '${e.scan}')" title="Voir le scan">` : 
-                `<span class="table-no-thumbnail">Aucun</span>`;
-                
-            const catObj = STATE.categories.find(c => c.id === e.categorie);
-            const catLabel = catObj ? catObj.libelle : (e.categorie ? e.categorie.charAt(0).toUpperCase() + e.categorie.slice(1) : "Autre");
-                
-            const expenseActions = canWriteFete ? `
-                        <div style="display: flex; gap: 8px;">
-                            <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteExpense('${e.id}')" title="Modifier">
-                                <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
-                            </button>
-                            <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFeteExpense('${e.id}')" title="Supprimer">
-                                <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                            </button>
-                        </div>` : `<span style="color: var(--text-muted);">--</span>`;
-            let chequeBadge = "";
-            if (e.moyen_payement === "Chèque" || e.num_cheque) {
-                const numStr = e.num_cheque ? ` n° ${e.num_cheque}` : "";
-                const isEnc = !!e.cheque_encaisse;
-                const badgeBg = isEnc ? "rgba(16, 185, 129, 0.15)" : "rgba(245, 158, 11, 0.15)";
-                const badgeColor = isEnc ? "#10b981" : "#d97706";
-                const badgeBorder = isEnc ? "rgba(16, 185, 129, 0.3)" : "rgba(245, 158, 11, 0.3)";
-                const iconName = isEnc ? "check-square" : "square";
-                const statusText = isEnc ? "Encaissé" : "Non encaissé";
+                let rapBadge = "";
+                if (isTransactionRapproche(e)) {
+                    rapBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" onclick="toggleFeteExpenseRapproche('${e.id}', event)" title="Dépense rapprochée avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 12px; height: 12px; stroke-width: 3;"></i> Rapproché</span>`;
+                }
+                    
+                const scanBtn = e.scan ? 
+                    `<img class="table-thumbnail" src="${e.scan}" width="32" height="32" loading="lazy" decoding="async" alt="Scan justificatif" onclick="openFeteImageViewer('${e.description.replace(/'/g, "\\'")}', '${e.scan}')" title="Voir le scan">` : 
+                    `<span class="table-no-thumbnail">Aucun</span>`;
+                    
+                const catObj = STATE.categories.find(c => c.id === e.categorie);
+                const catLabel = catObj ? catObj.libelle : (e.categorie ? e.categorie.charAt(0).toUpperCase() + e.categorie.slice(1) : "Autre");
+                    
+                const expenseActions = canWriteFete ? `
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFeteExpense('${e.id}')" title="Modifier">
+                                    <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                                </button>
+                                <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFeteExpense('${e.id}')" title="Supprimer">
+                                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                                </button>
+                            </div>` : `<span style="color: var(--text-muted);">--</span>`;
+                let chequeBadge = "";
+                if (e.moyen_payement === "Chèque" || e.num_cheque) {
+                    const numStr = e.num_cheque ? ` n° ${e.num_cheque}` : "";
+                    const isEnc = !!e.cheque_encaisse;
+                    const badgeBg = isEnc ? "rgba(16, 185, 129, 0.15)" : "rgba(245, 158, 11, 0.15)";
+                    const badgeColor = isEnc ? "#10b981" : "#d97706";
+                    const badgeBorder = isEnc ? "rgba(16, 185, 129, 0.3)" : "rgba(245, 158, 11, 0.3)";
+                    const iconName = isEnc ? "check-square" : "square";
+                    const statusText = isEnc ? "Encaissé" : "Non encaissé";
 
-                chequeBadge = `<br><span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; margin-top: 3px; font-size: 0.73rem; font-weight: 600; cursor: pointer;" onclick="toggleFeteExpenseChequeEncaisse('${e.id}', event)" title="Chèque : Cliquer pour cocher/décocher l'encaissement">💳 ${numStr || 'N° non répertorié'} • <i data-lucide="${iconName}" style="width: 11px; height: 11px; vertical-align: middle; margin-right: 2px;"></i> ${statusText}</span>`;
-            }
+                    chequeBadge = `<br><span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; margin-top: 3px; font-size: 0.73rem; font-weight: 600; cursor: pointer;" onclick="toggleFeteExpenseChequeEncaisse('${e.id}', event)" title="Chèque : Cliquer pour cocher/décocher l'encaissement">💳 ${numStr || 'N° non répertorié'} • <i data-lucide="${iconName}" style="width: 11px; height: 11px; vertical-align: middle; margin-right: 2px;"></i> ${statusText}</span>`;
+                }
 
-            const cleanDesc = (e.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
-            const expAmount = Math.abs(Number(e.montant) || 0).toFixed(2);
-            const expMoyenInfo = e.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${e.moyen_payement_info}</small>` : "";
+                const cleanDesc = (e.description || "").replace(/^\[Déduction Réserve\]\s*/i, "").trim();
+                const expAmount = Math.abs(Number(e.montant) || 0).toFixed(2);
+                const expMoyenInfo = e.moyen_payement_info ? `<br><small style="color: var(--text-muted); font-size: 0.73rem;"><i data-lucide="info" style="width: 10px; height: 10px; vertical-align: middle;"></i> ${e.moyen_payement_info}</small>` : "";
 
-            expensesTable.innerHTML += `
-                <tr>
-                    <td>${formatDateFrench(new Date(e.date))}</td>
-                    <td style="font-weight: 500;">${cleanDesc}</td>
-                    <td>${catLabel}</td>
-                    <td>${e.paye_a || '--'}</td>
-                    <td style="color: var(--danger); font-weight: 600;">${expAmount} €</td>
-                    <td>${e.moyen_payement}${chequeBadge}${expMoyenInfo}</td>
-                    <td>
-                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            ${paidBadge}
-                            ${rapBadge}
-                        </div>
-                    </td>
-                    <td>${scanBtn}</td>
-                    <td>
-                        ${expenseActions}
-                    </td>
-                </tr>
-            `;
-        });
+                expTableHtml += `
+                    <tr>
+                        <td>${formatDateFrench(new Date(e.date))}</td>
+                        <td style="font-weight: 500;">${cleanDesc}</td>
+                        <td>${catLabel}</td>
+                        <td>${e.paye_a || '--'}</td>
+                        <td style="color: var(--danger); font-weight: 600;">${expAmount} €</td>
+                        <td>${e.moyen_payement}${chequeBadge}${expMoyenInfo}</td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                ${paidBadge}
+                                ${rapBadge}
+                            </div>
+                        </td>
+                        <td>${scanBtn}</td>
+                        <td>
+                            ${expenseActions}
+                        </td>
+                    </tr>
+                `;
+            });
+            expensesTable.innerHTML = expTableHtml;
+        }
     }
     
     // 5. Render partners grid
     const partnersGrid = document.getElementById("fete-partners-grid");
-    partnersGrid.innerHTML = "";
-    
-    if (partners.length === 0) {
-        partnersGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 32px;">Aucun partenaire enregistré.</div>`;
-    } else {
-        partners.forEach(p => {
-            const paidBadge = p.paye ? 
-                `<span class="badge badge-success">Financement Reçu</span>` : 
-                `<span class="badge badge-warning">Promesse en attente</span>`;
+    if (partnersGrid) {
+        if (partners.length === 0) {
+            partnersGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 32px;">Aucun partenaire enregistré.</div>`;
+        } else {
+            let partnersHtml = '';
+            partners.forEach(p => {
+                const paidBadge = p.paye ? 
+                    `<span class="badge badge-success">Financement Reçu</span>` : 
+                    `<span class="badge badge-warning">Promesse en attente</span>`;
 
-            let rapPartnerBadge = "";
-            if (isTransactionRapproche(p)) {
-                rapPartnerBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.73rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" onclick="toggleFetePartnerRapproche('${p.id}', event)" title="Sponsoring rapproché avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i> Rapproché</span>`;
-            }
-                
-            const logoContent = p.logo ? 
-                `<img class="partner-logo-img" src="${p.logo}" width="70" height="70" loading="lazy" decoding="async" alt="Logo partenaire" onclick="openFeteImageViewer('${p.entreprise.replace(/'/g, "\\'")}', '${p.logo}')" style="cursor: pointer; max-width: 100%; max-height: 100%; object-fit: contain;" title="Agrandir le logo">` : 
-                `<div class="partner-logo-placeholder">${p.entreprise.charAt(0)}</div>`;
-                
-            const partnerActions = canWriteFete ? `
-                    <div class="partner-actions">
-                        <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFetePartner('${p.id}')" title="Modifier">
-                            <i data-lucide="edit-3" style="width: 12px; height: 12px;"></i>
-                        </button>
-                        <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFetePartner('${p.id}')" title="Supprimer">
-                            <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
-                        </button>
-                    </div>` : "";
-            partnersGrid.innerHTML += `
-                <div class="partner-card">
-                    ${partnerActions}
-                    <div class="partner-logo-container">
-                        ${logoContent}
+                let rapPartnerBadge = "";
+                if (isTransactionRapproche(p)) {
+                    rapPartnerBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.73rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" onclick="toggleFetePartnerRapproche('${p.id}', event)" title="Sponsoring rapproché avec la banque (Cliquer pour basculer)"><i data-lucide="check" style="width: 11px; height: 11px; stroke-width: 3;"></i> Rapproché</span>`;
+                }
+                    
+                const logoContent = p.logo ? 
+                    `<img class="partner-logo-img" src="${p.logo}" width="70" height="70" loading="lazy" decoding="async" alt="Logo partenaire" onclick="openFeteImageViewer('${p.entreprise.replace(/'/g, "\\'")}', '${p.logo}')" style="cursor: pointer; max-width: 100%; max-height: 100%; object-fit: contain;" title="Agrandir le logo">` : 
+                    `<div class="partner-logo-placeholder">${p.entreprise.charAt(0)}</div>`;
+                    
+                const partnerActions = canWriteFete ? `
+                        <div class="partner-actions">
+                            <button class="btn btn-secondary btn-icon-only btn-sm" onclick="editFetePartner('${p.id}')" title="Modifier">
+                                <i data-lucide="edit-3" style="width: 12px; height: 12px;"></i>
+                            </button>
+                            <button class="btn btn-secondary btn-icon-only btn-sm" style="color: var(--danger);" onclick="deleteFetePartner('${p.id}')" title="Supprimer">
+                                <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+                            </button>
+                        </div>` : "";
+                partnersHtml += `
+                    <div class="partner-card">
+                        ${partnerActions}
+                        <div class="partner-logo-container">
+                            ${logoContent}
+                        </div>
+                        <div class="partner-name">${p.entreprise}</div>
+                        <div class="partner-contact">Contact: ${p.contact}</div>
+                        <div class="partner-details">
+                            <div class="partner-detail-row">
+                                <span class="lbl">Suivi par :</span>
+                                <span class="val">${p.suivi_par}</span>
+                            </div>
+                            <div class="partner-detail-row">
+                                <span class="lbl">Sponsoring :</span>
+                                <span class="val" style="color: var(--secondary); font-weight: 600;">${Number(p.montant_sponsoring).toFixed(2)} €</span>
+                            </div>
+                            <div class="partner-detail-row">
+                                <span class="lbl">Moyen :</span>
+                                <span class="val">${p.moyen_payement}${p.moyen_payement_info ? ` (${p.moyen_payement_info})` : ''}</span>
+                            </div>
+                            <div style="text-align: center; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;">
+                                ${paidBadge}
+                                ${rapPartnerBadge}
+                            </div>
+                        </div>
                     </div>
-                    <div class="partner-name">${p.entreprise}</div>
-                    <div class="partner-contact">Contact: ${p.contact}</div>
-                    <div class="partner-details">
-                        <div class="partner-detail-row">
-                            <span class="lbl">Suivi par :</span>
-                            <span class="val">${p.suivi_par}</span>
-                        </div>
-                        <div class="partner-detail-row">
-                            <span class="lbl">Sponsoring :</span>
-                            <span class="val" style="color: var(--secondary); font-weight: 600;">${Number(p.montant_sponsoring).toFixed(2)} €</span>
-                        </div>
-                        <div class="partner-detail-row">
-                            <span class="lbl">Moyen :</span>
-                            <span class="val">${p.moyen_payement}${p.moyen_payement_info ? ` (${p.moyen_payement_info})` : ''}</span>
-                        </div>
-                        <div style="text-align: center; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;">
-                            ${paidBadge}
-                            ${rapPartnerBadge}
-                        </div>
-                    </div>
-                </div>
-            `;
-        });
+                `;
+            });
+            partnersGrid.innerHTML = partnersHtml;
+        }
     }
     
     safeCreateIcons();
@@ -7172,7 +7234,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.25";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.26";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -7191,8 +7253,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.25" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.25" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.26" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.26" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
