@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.27">
+    <link rel="stylesheet" href="index.css?v=8.28">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.27">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.27">
-    <link rel="manifest" href="manifest.json?v=8.27">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.27">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.28">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.28">
+    <link rel="manifest" href="manifest.json?v=8.28">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.28">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.27')
+                navigator.serviceWorker.register('sw.js?v=8.28')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.27"></script>
+    <script src="lucide.min.js?v=8.28"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.27" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.28" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.27" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.28" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.27" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.28" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -132,6 +132,7 @@
                     <li><a class="nav-item active" data-tab="dashboard"><i data-lucide="layout-dashboard"></i> Tableau de bord</a></li>
                     <li><a class="nav-item" data-tab="adherents"><i data-lucide="users"></i> Adhérents</a></li>
                     <li><a class="nav-item" data-tab="tennis"><i data-lucide="calendar"></i> Réservation Tennis</a></li>
+                    <li><a class="nav-item" data-tab="salle"><i data-lucide="building-2"></i> Salle des Fêtes</a></li>
                     <li><a class="nav-item" data-tab="comptabilite"><i data-lucide="dollar-sign"></i> Comptabilité</a></li>
                     <li><a class="nav-item" data-tab="bilan"><i data-lucide="bar-chart-3"></i> Bilan Financier</a></li>
                     <li><a class="nav-item" data-tab="manifestations"><i data-lucide="sparkles"></i> Manifestations</a></li>
@@ -333,6 +334,155 @@
                         <div class="calendar-grid" id="tennis-calendar-grid">
                             <!-- Dynamically generated calendar grid -->
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: SALLE DES FETES -->
+            <section id="tab-salle" class="tab-pane">
+                <div class="content-header">
+                    <div class="header-title">
+                        <h1>Planning de la Salle des Fêtes</h1>
+                        <p>Vision annuelle sur 12 colonnes mensuelles avec code couleur des réservations et synchronisation Supabase.</p>
+                    </div>
+                    <div class="header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <button type="button" class="btn btn-secondary" onclick="exportFullDatabaseToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter toutes les données réelles actuelles (Excel .xlsx)">
+                            <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="openSalleModalForDate()">
+                            <i data-lucide="plus-circle"></i> Réserver la Salle
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notice de compatibilité si table SQL pas encore créée -->
+                <div id="salle-supabase-notice" class="salle-notice-banner" style="display: none;">
+                    <div class="salle-notice-text">
+                        <i data-lucide="database" style="width: 18px; height: 18px; flex-shrink: 0;"></i>
+                        <div>
+                            <strong>Table SQL dédiée <code>salle_reservations</code> non détectée dans Supabase</strong> —
+                            Vos réservations sont actuellement sauvegardées en temps réel via la table <code>settings</code> de Supabase pour fonctionner immédiatement.
+                            Exécutez le script SQL dans Supabase SQL Editor pour activer la table relationnelle dédiée.
+                        </div>
+                    </div>
+                    <div class="salle-notice-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openSalleSqlModal()">
+                            <i data-lucide="code-2" style="width: 14px; height: 14px;"></i> Voir le SQL Supabase
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="retrySalleTableConnection()">
+                            <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Vérifier la table
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Metrics Grid -->
+                <div class="dashboard-metrics" style="margin-bottom: 24px;">
+                    <div class="glass-panel metric-card primary">
+                        <div class="metric-info">
+                            <h3 id="salle-kpi-year-label">Réservations (2026)</h3>
+                            <div class="metric-value" id="salle-kpi-total">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="calendar-days"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card success">
+                        <div class="metric-info">
+                            <h3>Jours Réservés</h3>
+                            <div class="metric-value" id="salle-kpi-days">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="check-circle-2"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card warning">
+                        <div class="metric-info">
+                            <h3>Options en Attente</h3>
+                            <div class="metric-value" id="salle-kpi-options">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="clock"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card secondary">
+                        <div class="metric-info">
+                            <h3>Recettes Salle</h3>
+                            <div class="metric-value" id="salle-kpi-revenue">0.00 €</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="coins"></i></div>
+                    </div>
+                </div>
+
+                <!-- Annual Calendar Panel -->
+                <div class="glass-panel" style="margin-bottom: 24px;">
+                    <div class="salle-toolbar">
+                        <div class="calendar-nav" style="margin-bottom: 0; gap: 10px;">
+                            <button type="button" class="btn btn-secondary btn-icon-only" onclick="changeSalleYear(-1)" title="Année précédente">
+                                <i data-lucide="chevron-left"></i>
+                            </button>
+                            <h2 id="salle-calendar-year-title">Planning Annuel 2026</h2>
+                            <button type="button" class="btn btn-secondary btn-icon-only" onclick="changeSalleYear(1)" title="Année suivante">
+                                <i data-lucide="chevron-right"></i>
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="setSalleYear(new Date().getFullYear())" title="Revenir à l'année en cours">
+                                Aujourd'hui
+                            </button>
+                        </div>
+
+                        <div class="salle-filters">
+                            <input type="text" id="search-salle" placeholder="Rechercher événement, locataire..." oninput="renderSalleReservations()">
+                            <select id="filter-salle-type" onchange="renderSalleReservations()">
+                                <option value="">Tous les types</option>
+                                <option value="Particulier">Particulier / Famille</option>
+                                <option value="Association / Foyer">Association / Foyer</option>
+                                <option value="Commune / Mairie">Commune / Mairie</option>
+                                <option value="Mariage / Fête">Mariage / Grande Fête</option>
+                                <option value="Réunion">Réunion / AG</option>
+                                <option value="Autre">Autre</option>
+                            </select>
+                            <label class="salle-toggle-cancelled">
+                                <input type="checkbox" id="salle-hide-cancelled" checked onchange="renderSalleReservations()">
+                                <span>Masquer annulées</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="salle-legend" id="salle-legend">
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #0284c7;"></span> Particulier</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #4f46e5;"></span> Association / Foyer</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #059669;"></span> Commune / Mairie</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #d97706;"></span> Mariage / Grande Fête</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #9333ea;"></span> Réunion / AG</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #e11d48;"></span> Manifestation</span>
+                        <span class="salle-legend-hint">💡 Cliquez sur un jour libre pour réserver ou sur une case colorée pour modifier.</span>
+                    </div>
+
+                    <!-- 12-Month Annual Table -->
+                    <div class="salle-calendar-wrapper">
+                        <div id="salle-annual-calendar">
+                            <!-- Dynamically generated 12-month annual grid -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- List of Reservations for Selected Year -->
+                <div class="glass-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                        <h2 id="salle-list-title" style="margin: 0; font-size: 1.1rem;">Liste des Réservations (2026)</h2>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Événement / Objet</th>
+                                    <th>Période</th>
+                                    <th>Horaires</th>
+                                    <th>Locataire / Contact</th>
+                                    <th>Type</th>
+                                    <th>Statut</th>
+                                    <th>Tarif / Caution</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="salle-reservations-table-body">
+                                <!-- Dynamic list -->
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -1060,13 +1210,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.27
+                            v8.28
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
-                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 29 novembre 2026</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 6 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                ⚡ <strong>Indicateurs & Total en Euros de la Réserve Boissons (v8.27)</strong> : Intégration en haut de l'onglet Boissons & Réserve d'un bandeau de synthèse complet affichant la valeur totale en euros du stock (valorisation en temps réel), la quantité globale d'unités en réserve, le nombre de références actives et le décompte des alertes de stock bas. Maintien des optimisations GPU mobiles et synchronisation réactive avec Supabase.
+                                🏛️ <strong>Planning Annuel de la Salle des Fêtes (v8.28)</strong> : Ajout d'un module complet de gestion des réservations de la Salle des Fêtes avec calendrier annuel à 12 colonnes mensuelles, codes couleur personnalisables par réservation/type, gestion des plages multi-jours, suivi des statuts (Confirmée, Option, Annulée), tarifs/cautions, indicateurs annuels, export Excel et synchronisation temps réel Supabase (table dédiée <code>salle_reservations</code> + mode de compatibilité automatique).
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -1578,6 +1728,14 @@
                                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
                                             <span>Réservation Tennis</span>
                                             <select class="profile-perm-select" data-tab="tennis" style="width: auto; padding: 4px 8px;">
+                                                <option value="lecture/ecriture">Lecture/Écriture</option>
+                                                <option value="lecture seule">Lecture Seule</option>
+                                                <option value="masqué">Masqué</option>
+                                            </select>
+                                        </div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+                                            <span>Salle des Fêtes</span>
+                                            <select class="profile-perm-select" data-tab="salle" style="width: auto; padding: 4px 8px;">
                                                 <option value="lecture/ecriture">Lecture/Écriture</option>
                                                 <option value="lecture seule">Lecture Seule</option>
                                                 <option value="masqué">Masqué</option>
@@ -2583,9 +2741,157 @@
         </div>
     </div>
 
+    <!-- MODAL: SALLE DES FETES RESERVATION -->
+    <div id="modal-salle" class="modal-overlay">
+        <div class="modal-content" style="max-width: 640px;">
+            <div class="modal-header">
+                <h2 id="modal-salle-title">Nouvelle Réservation — Salle des Fêtes</h2>
+                <button type="button" class="modal-close" onclick="closeModal('modal-salle')">&times;</button>
+            </div>
+            <form id="form-salle" onsubmit="saveSalleReservation(event)">
+                <input type="hidden" id="salle-res-id">
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="salle-date-debut">Date de début *</label>
+                        <input type="date" id="salle-date-debut" required onchange="syncSalleEndDateMin()">
+                    </div>
+                    <div class="form-group">
+                        <label for="salle-date-fin">Date de fin *</label>
+                        <input type="date" id="salle-date-fin" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="salle-heure-debut">Heure début (optionnel)</label>
+                        <input type="time" id="salle-heure-debut">
+                    </div>
+                    <div class="form-group">
+                        <label for="salle-heure-fin">Heure fin (optionnel)</label>
+                        <input type="time" id="salle-heure-fin">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="salle-titre">Objet / Événement *</label>
+                    <input type="text" id="salle-titre" placeholder="Ex: Anniversaire Dupont, Loto, Mariage, Réunion..." required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="salle-type">Type de réservation</label>
+                        <select id="salle-type" onchange="onSalleTypeChange()">
+                            <option value="Particulier">Particulier / Famille</option>
+                            <option value="Association / Foyer">Association / Foyer</option>
+                            <option value="Commune / Mairie">Commune / Mairie</option>
+                            <option value="Mariage / Fête">Mariage / Grande Fête</option>
+                            <option value="Réunion">Réunion / AG</option>
+                            <option value="Autre">Autre</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="salle-statut">Statut</label>
+                        <select id="salle-statut">
+                            <option value="Confirmée">Confirmée</option>
+                            <option value="Option / En attente">Option / En attente</option>
+                            <option value="Annulée">Annulée</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Couleur dans le calendrier annuel</label>
+                    <div class="salle-color-picker-row">
+                        <div class="salle-color-swatches" id="salle-color-swatches">
+                            <button type="button" class="salle-swatch" data-color="#0284c7" style="background: #0284c7;" title="Bleu (Particulier)" onclick="selectSalleColor('#0284c7', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#4f46e5" style="background: #4f46e5;" title="Indigo (Association)" onclick="selectSalleColor('#4f46e5', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#059669" style="background: #059669;" title="Émeraude (Commune)" onclick="selectSalleColor('#059669', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#d97706" style="background: #d97706;" title="Ambre (Mariage / Fête)" onclick="selectSalleColor('#d97706', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#e11d48" style="background: #e11d48;" title="Rose / Rouge (Manifestation)" onclick="selectSalleColor('#e11d48', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#9333ea" style="background: #9333ea;" title="Violet (Réunion)" onclick="selectSalleColor('#9333ea', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#0d9488" style="background: #0d9488;" title="Turquoise" onclick="selectSalleColor('#0d9488', true)"></button>
+                            <button type="button" class="salle-swatch" data-color="#475569" style="background: #475569;" title="Ardoise" onclick="selectSalleColor('#475569', true)"></button>
+                        </div>
+                        <label class="salle-custom-color-label" title="Choisir une couleur personnalisée">
+                            <span>Autre :</span>
+                            <input type="color" id="salle-couleur" value="#0284c7" onchange="selectSalleColor(this.value, true)">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="salle-locataire">Locataire / Responsable</label>
+                        <input type="text" id="salle-locataire" placeholder="Nom et Prénom / Organisme">
+                    </div>
+                    <div class="form-group">
+                        <label for="salle-telephone">Téléphone</label>
+                        <input type="tel" id="salle-telephone" placeholder="06 00 00 00 00">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="salle-email">Email</label>
+                        <input type="email" id="salle-email" placeholder="contact@exemple.fr">
+                    </div>
+                    <div class="form-group">
+                        <label for="salle-tarif">Tarif Location (€)</label>
+                        <input type="number" id="salle-tarif" step="0.01" min="0" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label for="salle-caution">Caution (€)</label>
+                        <input type="number" id="salle-caution" step="0.01" min="0" placeholder="0.00">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="salle-commentaire">Remarques / Remise des clés / État des lieux</label>
+                    <textarea id="salle-commentaire" rows="2" placeholder="Ex: Remise des clés le vendredi à 18h, chauffage, vaisselle..."></textarea>
+                </div>
+
+                <div class="modal-footer" style="justify-content: space-between;">
+                    <div>
+                        <button type="button" id="btn-delete-salle" class="btn btn-danger" style="display: none;" onclick="deleteSalleReservationFromModal()">
+                            <i data-lucide="trash-2"></i> Supprimer
+                        </button>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-salle')">Annuler</button>
+                        <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: SQL SUPABASE POUR SALLE DES FETES -->
+    <div id="modal-salle-sql" class="modal-overlay">
+        <div class="modal-content" style="max-width: 720px;">
+            <div class="modal-header">
+                <h2>Script SQL Supabase — Table <code>salle_reservations</code></h2>
+                <button type="button" class="modal-close" onclick="closeModal('modal-salle-sql')">&times;</button>
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
+                Copiez ce script et exécutez-le dans <strong>Supabase Dashboard &rarr; SQL Editor</strong> pour créer la table relationnelle dédiée <code>public.salle_reservations</code>, ses règles RLS et la synchronisation temps réel.
+            </p>
+            <textarea id="salle-sql-preview" readonly rows="15" style="width: 100%; font-family: monospace; font-size: 0.8rem; background: #0f172a; color: #e2e8f0; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; line-height: 1.45;"></textarea>
+            <div class="modal-footer" style="margin-top: 16px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('modal-salle-sql')">Fermer</button>
+                <button type="button" class="btn btn-secondary" onclick="copySalleSqlToClipboard()">
+                    <i data-lucide="copy"></i> Copier le SQL
+                </button>
+                <button type="button" class="btn btn-primary" onclick="retrySalleTableConnection(true)">
+                    <i data-lucide="check"></i> Vérifier &amp; Migrer
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.27"></script>
+    <script src="app.js?v=8.28"></script>
 </body>
 </html>

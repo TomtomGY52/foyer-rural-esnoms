@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.27";
+const APP_VERSION = "8.28";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -163,6 +163,7 @@ let STATE = {
     investissements: [],
     produits: [],
     reservations: [],
+    salleReservations: [],
     notes: [],
     supabaseConfig: null,
     supabaseEnabled: true,
@@ -370,6 +371,7 @@ function connectLocal() {
         }
         
         // Ensure new arrays exist and patch missing manifestation_id
+        if (!STATE.salleReservations) { STATE.salleReservations = []; patched = true; }
         if (!STATE.feteRuraleStands) { STATE.feteRuraleStands = []; patched = true; }
         else {
             STATE.feteRuraleStands.forEach(s => {
@@ -450,7 +452,8 @@ const COLLECTION_TABLE_MAP = {
     'feteRuralePartners': 'fete_rurale_partners',
     'evolutionNotes': 'evolution_notes',
     'sharedEquipments': 'shared_equipments',
-    'partnerAssociations': 'partner_associations'
+    'partnerAssociations': 'partner_associations',
+    'salleReservations': 'salle_reservations'
 };
 
 function getTableName(col) {
@@ -464,6 +467,7 @@ const TABLE_COLUMNS = {
     investissements: ['id', 'libelle', 'date_acquisition', 'montant_achat', 'duree_amortissement_ans', 'etat', 'moyen_payement', 'num_cheque', 'cheque_encaisse', 'remarques', 'valeur_residuelle', 'created_at'],
     produits: ['id', 'nom_boisson', 'prix', 'quantite_stock', 'seuil_alerte', 'unite', 'contenance', 'categorie_stock', 'created_at'],
     reservations: ['id', 'date', 'hour', 'adherent_id', 'court', 'created_at'],
+    salle_reservations: ['id', 'date_debut', 'date_fin', 'titre', 'locataire', 'telephone', 'email', 'type_reservation', 'statut', 'couleur', 'heure_debut', 'heure_fin', 'tarif', 'caution', 'commentaire', 'created_at'],
     notes: ['id', 'titre', 'date_reunion', 'contenu', 'manifestation_id', 'created_at'],
     transactions: ['id', 'type_flux', 'date_transaction', 'categorie_id', 'description', 'montant', 'quantite', 'prix', 'moyen_payement', 'paye', 'num_cheque', 'cheque_encaisse', 'date_encaissement', 'adherent_id', 'manifestation_id', 'investissement_id', 'produit_id', 'equipement_id', 'shared_equipment_id', 'num_recu', 'facture_client_nom', 'facture_numero', 'reallocated', 'created_at', 'exercice', 'categorie_nom', 'manifestation_nom', 'statut', 'prix_unitaire'],
     fete_rurale_stands: ['id', 'nom', 'fond_de_caisse', 'manifestation_id', 'created_at'],
@@ -478,7 +482,7 @@ const TABLE_COLUMNS = {
 };
 
 const DATE_COLUMNS = new Set(['date_adhesion', 'date_debut', 'date_fin', 'date_acquisition', 'date', 'date_reunion', 'date_transaction', 'date_encaissement']);
-const NUMERIC_COLUMNS = new Set(['montant', 'quantite', 'prix', 'budget_prevu', 'montant_achat', 'duree_amortissement_ans', 'valeur_residuelle', 'quantite_stock', 'seuil_alerte', 'fond_de_caisse', 'montant_sponsoring', 'prix_unitaire']);
+const NUMERIC_COLUMNS = new Set(['montant', 'quantite', 'prix', 'budget_prevu', 'montant_achat', 'duree_amortissement_ans', 'valeur_residuelle', 'quantite_stock', 'seuil_alerte', 'fond_de_caisse', 'montant_sponsoring', 'prix_unitaire', 'tarif', 'caution']);
 const BOOLEAN_COLUMNS = new Set(['cotisation_a_jour', 'cotisation_reglee', 'paye', 'cheque_encaisse', 'reallocated', 'special']);
 const JSON_COLUMNS = new Set(['permissions', 'partners', 'data', 'gestanet_periods']);
 
@@ -838,7 +842,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.27";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.28";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -887,6 +891,9 @@ function startSupabaseSync() {
         });
         activeCloudListeners.push(unsub);
     });
+
+    // 3. Synchronisation dédiée Salle des Fêtes (table salle_reservations + fallback settings)
+    startSalleReservationsSync();
 }
 
 // --- Supabase Database Mode Connection ---
@@ -1021,7 +1028,7 @@ function connectFirebase() {
                 
                 const collections = [
                     'adherents', 'transactions', 'categories', 'manifestations', 
-                    'investissements', 'produits', 'reservations', 'notes',
+                    'investissements', 'produits', 'reservations', 'salleReservations', 'notes',
                     'feteRuraleStands', 'feteRuraleReceipts', 'feteRuraleExpenses', 'feteRuralePartners',
                     'profiles', 'evolutionNotes', 'sharedEquipments', 'partnerAssociations'
                 ];
@@ -1378,6 +1385,7 @@ function refreshAllViews() {
     renderDashboard();
     renderAdherentsList();
     renderTennisCalendar();
+    renderSalleReservations();
     renderTransactionsList();
     renderBilanAnnuel();
     renderManifestationsList();
@@ -1493,6 +1501,9 @@ function setupNavigation() {
             } else if (tabId === "tennis") {
                 const calGrid = document.getElementById("tennis-calendar-grid");
                 if (!calGrid || calGrid.children.length <= 8) renderTennisCalendar();
+            } else if (tabId === "salle") {
+                const salleCal = document.getElementById("salle-annual-calendar");
+                if (!salleCal || salleCal.children.length === 0) renderSalleReservations();
             } else if (tabId === "bilan") {
                 const bilanTable = document.getElementById("bilan-recettes-categories");
                 if (!bilanTable || bilanTable.children.length === 0) renderBilanAnnuel();
@@ -1575,6 +1586,7 @@ const MODAL_TAB_MAP = {
     'modal-produit': 'reserve',
     'modal-investissement': 'investissements',
     'modal-tennis': 'tennis',
+    'modal-salle': 'salle',
     'modal-inventory': 'reserve',
     'modal-invoice': 'comptabilite',
     'modal-fete-stand': 'manifestations',
@@ -1646,6 +1658,7 @@ function closeModal(id) {
     if (id === 'modal-manifestation') document.getElementById("form-manifestation").reset();
     if (id === 'modal-produit') document.getElementById("form-produit").reset();
     if (id === 'modal-investissement') document.getElementById("form-investissement").reset();
+    if (id === 'modal-salle') document.getElementById("form-salle").reset();
 }
 
 // ============================================================================
@@ -2439,6 +2452,755 @@ function deleteTennisBooking(id) {
         saveState();
         refreshAllViews();
     }
+}
+
+// ============================================================================
+// --- 6b. SALLE DES FETES RESERVATIONS (ANNUAL 12-MONTH PLANNING) ---
+// ============================================================================
+const SALLE_MONTH_NAMES = [
+    "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+    "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
+];
+const SALLE_WEEKDAY_LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
+const SALLE_TYPE_DEFAULT_COLORS = {
+    "Particulier": "#0284c7",
+    "Association / Foyer": "#4f46e5",
+    "Commune / Mairie": "#059669",
+    "Mariage / Fête": "#d97706",
+    "Réunion": "#9333ea",
+    "Autre": "#475569"
+};
+
+const SALLE_SQL_MIGRATION = `-- Migration Supabase : Planning de réservation de la Salle des Fêtes
+CREATE TABLE IF NOT EXISTS public.salle_reservations (
+    id text PRIMARY KEY,
+    date_debut date NOT NULL,
+    date_fin date NOT NULL,
+    titre text NOT NULL,
+    locataire text,
+    telephone text,
+    email text,
+    type_reservation text DEFAULT 'Particulier',
+    statut text DEFAULT 'Confirmée',
+    couleur text DEFAULT '#4f46e5',
+    heure_debut text,
+    heure_fin text,
+    tarif numeric DEFAULT 0,
+    caution numeric DEFAULT 0,
+    commentaire text,
+    created_at timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_salle_reservations_dates
+    ON public.salle_reservations (date_debut, date_fin);
+
+ALTER TABLE public.salle_reservations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can read salle_reservations" ON public.salle_reservations;
+CREATE POLICY "Authenticated users can read salle_reservations"
+    ON public.salle_reservations FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can insert salle_reservations" ON public.salle_reservations;
+CREATE POLICY "Authenticated users can insert salle_reservations"
+    ON public.salle_reservations FOR INSERT TO authenticated WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can update salle_reservations" ON public.salle_reservations;
+CREATE POLICY "Authenticated users can update salle_reservations"
+    ON public.salle_reservations FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can delete salle_reservations" ON public.salle_reservations;
+CREATE POLICY "Authenticated users can delete salle_reservations"
+    ON public.salle_reservations FOR DELETE TO authenticated USING (true);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'salle_reservations'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.salle_reservations;
+    END IF;
+END $$;`;
+
+let salleActiveYear = new Date().getFullYear();
+let salleStorageMode = 'local'; // 'table', 'settings_fallback', 'local'
+let salleColorManuallyPicked = false;
+let salleSyncUnsub = null;
+
+function escapeSalleHtml(str) {
+    return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function sanitizeSalleColor(color) {
+    const c = String(color || "").trim();
+    return /^#[0-9a-fA-F]{6}$/.test(c) ? c : "#0284c7";
+}
+
+function getSalleContrastColor(hex) {
+    const clean = sanitizeSalleColor(hex).slice(1);
+    const r = parseInt(clean.substr(0, 2), 16);
+    const g = parseInt(clean.substr(2, 2), 16);
+    const b = parseInt(clean.substr(4, 2), 16);
+    const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+    return yiq >= 155 ? "#0f172a" : "#ffffff";
+}
+
+function formatYmdParts(year, monthIndex, day) {
+    const m = String(monthIndex + 1).padStart(2, "0");
+    const d = String(day).padStart(2, "0");
+    return `${year}-${m}-${d}`;
+}
+
+function formatYmdDisplayFr(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || "";
+    const [y, m, d] = ymd.split("-");
+    return `${d}/${m}/${y}`;
+}
+
+function isMissingSalleTableError(err) {
+    if (!err) return false;
+    const msg = String(err.message || err.details || "").toLowerCase();
+    return err.code === "PGRST205" || err.code === "42P01" || msg.includes("salle_reservations") || msg.includes("schema cache");
+}
+
+function updateSalleSupabaseNotice() {
+    const notice = document.getElementById("salle-supabase-notice");
+    if (!notice) return;
+    notice.style.display = (dbMode === "supabase" && salleStorageMode === "settings_fallback") ? "flex" : "none";
+}
+
+async function startSalleReservationsSync() {
+    if (typeof salleSyncUnsub === "function") {
+        salleSyncUnsub();
+        salleSyncUnsub = null;
+    }
+    if (!window.supabaseClient || dbMode !== "supabase") {
+        salleStorageMode = "local";
+        updateSalleSupabaseNotice();
+        return;
+    }
+
+    try {
+        const { data, error } = await window.supabaseClient.from("salle_reservations").select("*");
+        if (!error) {
+            salleStorageMode = "table";
+            let items = Array.isArray(data) ? data : [];
+
+            // Auto-migrate any items previously saved in settings fallback
+            try {
+                const { data: fbDoc } = await window.supabaseClient
+                    .from("settings")
+                    .select("data")
+                    .eq("id", "salle_reservations")
+                    .maybeSingle();
+                const fbItems = fbDoc?.data?.items;
+                if (Array.isArray(fbItems) && fbItems.length > 0) {
+                    const existingIds = new Set(items.map(i => i.id));
+                    const toMigrate = fbItems.filter(i => i && i.id && !existingIds.has(i.id));
+                    for (const item of toMigrate) {
+                        const payload = sanitizeForPostgres("salle_reservations", item);
+                        const { error: upErr } = await window.supabaseClient.from("salle_reservations").upsert(payload);
+                        if (!upErr) items.push(payload);
+                    }
+                    await window.supabaseClient.from("settings").upsert({
+                        id: "salle_reservations",
+                        data: { items: [] },
+                        updated_at: new Date().toISOString()
+                    });
+                }
+            } catch (migErr) {
+                console.warn("Salle fallback migration note:", migErr);
+            }
+
+            STATE.salleReservations = items;
+            updateSalleSupabaseNotice();
+            debouncedRefreshAllViews();
+
+            const chName = `ch_col_salle_reservations_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+            const ch = window.supabaseClient.channel(chName)
+                .on("postgres_changes", { event: "*", schema: "public", table: "salle_reservations" }, async () => {
+                    const { data: refreshed } = await window.supabaseClient.from("salle_reservations").select("*");
+                    if (refreshed) {
+                        STATE.salleReservations = refreshed;
+                        debouncedRefreshAllViews();
+                    }
+                })
+                .subscribe();
+
+            salleSyncUnsub = () => window.supabaseClient.removeChannel(ch);
+            activeCloudListeners.push(salleSyncUnsub);
+            return;
+        }
+
+        if (isMissingSalleTableError(error)) {
+            console.warn("Table public.salle_reservations absente -> utilisation du mode compatibilité Supabase (settings).");
+            salleStorageMode = "settings_fallback";
+            updateSalleSupabaseNotice();
+            salleSyncUnsub = db.collection("settings").doc("salle_reservations").onSnapshot(doc => {
+                const docData = doc && doc.exists ? doc.data() : null;
+                STATE.salleReservations = Array.isArray(docData?.items) ? docData.items : [];
+                debouncedRefreshAllViews();
+            }, err => {
+                console.warn("Salle fallback listen warning:", err);
+            });
+            activeCloudListeners.push(salleSyncUnsub);
+        } else {
+            console.error("Salle Supabase init error:", error);
+        }
+    } catch (err) {
+        console.error("startSalleReservationsSync error:", err);
+    }
+}
+
+async function syncSalleReservationsFromSupabaseOnce() {
+    if (!window.supabaseClient) return;
+    const { data, error } = await window.supabaseClient.from("salle_reservations").select("*");
+    if (!error && data) {
+        salleStorageMode = "table";
+        STATE.salleReservations = data;
+        updateSalleSupabaseNotice();
+        return;
+    }
+    if (isMissingSalleTableError(error)) {
+        salleStorageMode = "settings_fallback";
+        const doc = await db.collection("settings").doc("salle_reservations").get();
+        STATE.salleReservations = (doc.exists && Array.isArray(doc.data()?.items)) ? doc.data().items : [];
+        updateSalleSupabaseNotice();
+    }
+}
+
+async function retrySalleTableConnection(fromModal = false) {
+    if (!window.supabaseClient) {
+        alert("Supabase n'est pas connecté.");
+        return;
+    }
+    await startSalleReservationsSync();
+    if (salleStorageMode === "table") {
+        if (fromModal) closeModal("modal-salle-sql");
+        alert("Table Supabase `salle_reservations` détectée et synchronisée avec succès !");
+        refreshAllViews();
+    } else {
+        alert("La table `public.salle_reservations` n'est pas encore créée dans Supabase. Copiez et exécutez le script SQL dans Supabase SQL Editor puis réessayez.");
+    }
+}
+
+function openSalleSqlModal() {
+    const textarea = document.getElementById("salle-sql-preview");
+    if (textarea) textarea.value = SALLE_SQL_MIGRATION;
+    openModal("modal-salle-sql");
+    safeCreateIcons();
+}
+
+async function copySalleSqlToClipboard() {
+    try {
+        await navigator.clipboard.writeText(SALLE_SQL_MIGRATION);
+        alert("Script SQL copié dans le presse-papiers !");
+    } catch (e) {
+        const textarea = document.getElementById("salle-sql-preview");
+        if (textarea) {
+            textarea.select();
+            document.execCommand("copy");
+            alert("Script SQL copié !");
+        }
+    }
+}
+
+function changeSalleYear(delta) {
+    salleActiveYear += delta;
+    renderSalleReservations();
+}
+
+function setSalleYear(year) {
+    salleActiveYear = Number(year) || new Date().getFullYear();
+    renderSalleReservations();
+}
+
+function getFilteredSalleReservations() {
+    const search = (document.getElementById("search-salle")?.value || "").trim().toLowerCase();
+    const typeFilter = document.getElementById("filter-salle-type")?.value || "";
+    const hideCancelled = document.getElementById("salle-hide-cancelled")?.checked ?? true;
+
+    return (STATE.salleReservations || []).filter(r => {
+        if (hideCancelled && r.statut === "Annulée") return false;
+        if (typeFilter && r.type_reservation !== typeFilter) return false;
+        if (search) {
+            const hay = `${r.titre || ""} ${r.locataire || ""} ${r.type_reservation || ""} ${r.commentaire || ""}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+        }
+        return true;
+    });
+}
+
+function renderSalleReservations() {
+    const calContainer = document.getElementById("salle-annual-calendar");
+    const listBody = document.getElementById("salle-reservations-table-body");
+    if (!calContainer && !listBody) return;
+
+    const year = salleActiveYear;
+    const yearStart = `${year}-01-01`;
+    const yearEnd = `${year}-12-31`;
+    const todayStr = formatDate(new Date());
+
+    const titleEl = document.getElementById("salle-calendar-year-title");
+    if (titleEl) titleEl.innerText = `Planning Annuel ${year}`;
+    const kpiYearEl = document.getElementById("salle-kpi-year-label");
+    if (kpiYearEl) kpiYearEl.innerText = `Réservations (${year})`;
+    const listTitleEl = document.getElementById("salle-list-title");
+    if (listTitleEl) listTitleEl.innerText = `Liste des Réservations (${year})`;
+
+    updateSalleSupabaseNotice();
+
+    // 1. Compute KPIs for all active (non-cancelled) bookings overlapping the active year
+    const allYearActive = (STATE.salleReservations || []).filter(r => {
+        if (!r.date_debut) return false;
+        const dEnd = r.date_fin || r.date_debut;
+        return r.statut !== "Annulée" && r.date_debut <= yearEnd && dEnd >= yearStart;
+    });
+
+    const occupiedDaysSet = new Set();
+    let optionsCount = 0;
+    let totalRevenue = 0;
+
+    allYearActive.forEach(r => {
+        if (r.statut === "Option / En attente") optionsCount++;
+        totalRevenue += Number(r.tarif) || 0;
+
+        const startClamp = r.date_debut < yearStart ? yearStart : r.date_debut;
+        const rawEnd = r.date_fin || r.date_debut;
+        const endClamp = rawEnd > yearEnd ? yearEnd : rawEnd;
+
+        const [sy, sm, sd] = startClamp.split("-").map(Number);
+        const [ey, em, ed] = endClamp.split("-").map(Number);
+        let cur = new Date(sy, sm - 1, sd);
+        const endDate = new Date(ey, em - 1, ed);
+        let guard = 0;
+        while (cur <= endDate && guard < 370) {
+            occupiedDaysSet.add(formatYmdParts(cur.getFullYear(), cur.getMonth(), cur.getDate()));
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+        }
+    });
+
+    const kpiTotalEl = document.getElementById("salle-kpi-total");
+    if (kpiTotalEl) kpiTotalEl.innerText = allYearActive.length;
+    const kpiDaysEl = document.getElementById("salle-kpi-days");
+    if (kpiDaysEl) kpiDaysEl.innerText = occupiedDaysSet.size;
+    const kpiOptionsEl = document.getElementById("salle-kpi-options");
+    if (kpiOptionsEl) kpiOptionsEl.innerText = optionsCount;
+    const kpiRevEl = document.getElementById("salle-kpi-revenue");
+    if (kpiRevEl) kpiRevEl.innerText = `${totalRevenue.toFixed(2)} €`;
+
+    // 2. Index filtered bookings by day for the selected year
+    const filteredBookings = getFilteredSalleReservations()
+        .filter(r => {
+            if (!r.date_debut) return false;
+            const dEnd = r.date_fin || r.date_debut;
+            return r.date_debut <= yearEnd && dEnd >= yearStart;
+        })
+        .sort((a, b) => (a.date_debut || "").localeCompare(b.date_debut || ""));
+
+    const dayMap = {};
+    const monthBookingSets = Array.from({ length: 12 }, () => new Set());
+
+    filteredBookings.forEach(r => {
+        const startClamp = r.date_debut < yearStart ? yearStart : r.date_debut;
+        const rawEnd = r.date_fin || r.date_debut;
+        const endClamp = rawEnd > yearEnd ? yearEnd : rawEnd;
+
+        const [sy, sm, sd] = startClamp.split("-").map(Number);
+        const [ey, em, ed] = endClamp.split("-").map(Number);
+        let cur = new Date(sy, sm - 1, sd);
+        const endDate = new Date(ey, em - 1, ed);
+        let guard = 0;
+        while (cur <= endDate && guard < 370) {
+            const mIdx = cur.getMonth();
+            const dStr = formatYmdParts(cur.getFullYear(), mIdx, cur.getDate());
+            if (!dayMap[dStr]) dayMap[dStr] = [];
+            dayMap[dStr].push(r);
+            monthBookingSets[mIdx].add(r.id);
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+        }
+    });
+
+    // 3. Render 12-column annual table (31 rows x 12 months)
+    if (calContainer) {
+        let html = `<table class="salle-annual-table"><thead><tr><th class="salle-corner-col">J</th>`;
+        for (let m = 0; m < 12; m++) {
+            const cnt = monthBookingSets[m].size;
+            const badge = cnt > 0 ? `<span class="salle-month-count" title="${cnt} réservation(s)">${cnt}</span>` : "";
+            html += `<th>${SALLE_MONTH_NAMES[m]}${badge}</th>`;
+        }
+        html += `</tr></thead><tbody>`;
+
+        const monthDaysCount = Array.from({ length: 12 }, (_, m) => new Date(year, m + 1, 0).getDate());
+
+        for (let day = 1; day <= 31; day++) {
+            html += `<tr><td class="salle-day-num">${day}</td>`;
+            for (let m = 0; m < 12; m++) {
+                if (day > monthDaysCount[m]) {
+                    html += `<td class="salle-day-cell salle-day-invalid"></td>`;
+                    continue;
+                }
+
+                const dateObj = new Date(year, m, day);
+                const dow = dateObj.getDay();
+                const isWeekend = (dow === 0 || dow === 6);
+                const dateStr = formatYmdParts(year, m, day);
+                const isToday = (dateStr === todayStr);
+                const dayBookings = dayMap[dateStr] || [];
+
+                const classes = ["salle-day-cell"];
+                if (isWeekend) classes.push("salle-weekend");
+                if (isToday) classes.push("salle-today");
+
+                const weekdayLetter = SALLE_WEEKDAY_LETTERS[dow];
+
+                if (dayBookings.length === 0) {
+                    html += `<td class="${classes.join(" ")}" onclick="openSalleModalForDate('${dateStr}')" title="Libre le ${formatYmdDisplayFr(dateStr)} — Cliquer pour réserver">
+                        <div class="salle-cell-top">
+                            <span class="salle-weekday-letter">${weekdayLetter}</span>
+                            <span class="salle-add-mini">+</span>
+                        </div>
+                    </td>`;
+                } else {
+                    const firstColor = sanitizeSalleColor(dayBookings[0].couleur || SALLE_TYPE_DEFAULT_COLORS[dayBookings[0].type_reservation]);
+                    const cellOnClick = dayBookings.length === 1
+                        ? `editSalleReservation('${escapeSalleHtml(dayBookings[0].id)}')`
+                        : `openSalleModalForDate('${dateStr}')`;
+
+                    let pillsHtml = "";
+                    dayBookings.forEach(b => {
+                        const color = sanitizeSalleColor(b.couleur || SALLE_TYPE_DEFAULT_COLORS[b.type_reservation]);
+                        const textColor = getSalleContrastColor(color);
+                        const isOption = b.statut === "Option / En attente";
+                        const isCancelled = b.statut === "Annulée";
+                        const label = escapeSalleHtml(b.titre || b.locataire || "Réservé");
+                        const timeInfo = (b.heure_debut || b.heure_fin) ? ` (${b.heure_debut || ""} - ${b.heure_fin || ""})` : "";
+                        const periodInfo = (b.date_fin && b.date_fin !== b.date_debut)
+                            ? `Du ${formatYmdDisplayFr(b.date_debut)} au ${formatYmdDisplayFr(b.date_fin)}`
+                            : `Le ${formatYmdDisplayFr(b.date_debut)}`;
+                        const tip = escapeSalleHtml(`${b.titre || "Réservation"}${b.locataire ? " — " + b.locataire : ""} | ${periodInfo}${timeInfo} [${b.statut || "Confirmée"}]`);
+                        const pillClasses = ["salle-booking-pill"];
+                        if (isOption) pillClasses.push("salle-option-pill");
+                        const styleExtra = isCancelled ? "opacity: 0.45; text-decoration: line-through;" : "";
+
+                        pillsHtml += `<span class="${pillClasses.join(" ")}" style="background-color: ${color}; color: ${textColor}; ${styleExtra}" onclick="event.stopPropagation(); editSalleReservation('${escapeSalleHtml(b.id)}')" title="${tip}">${isOption ? "⏳ " : ""}${label}</span>`;
+                    });
+
+                    html += `<td class="${classes.join(" ")}" style="border-left: 3px solid ${firstColor};" onclick="${cellOnClick}">
+                        <div class="salle-cell-top">
+                            <span class="salle-weekday-letter">${weekdayLetter}</span>
+                            <span class="salle-add-mini" onclick="event.stopPropagation(); openSalleModalForDate('${dateStr}')" title="Ajouter une réservation ce jour">+</span>
+                        </div>
+                        <div class="salle-cell-bookings">${pillsHtml}</div>
+                    </td>`;
+                }
+            }
+            html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        calContainer.innerHTML = html;
+    }
+
+    // 4. Render chronological list of reservations for the selected year
+    if (listBody) {
+        if (filteredBookings.length === 0) {
+            listBody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 24px;">Aucune réservation enregistrée pour ${year}.</td></tr>`;
+        } else {
+            const canWrite = hasWritePermission("salle");
+            let rowsHtml = "";
+            filteredBookings.forEach(r => {
+                const color = sanitizeSalleColor(r.couleur || SALLE_TYPE_DEFAULT_COLORS[r.type_reservation]);
+                const dStart = r.date_debut;
+                const dEnd = r.date_fin || r.date_debut;
+                const [sy, sm, sd] = dStart.split("-").map(Number);
+                const [ey, em, ed] = dEnd.split("-").map(Number);
+                const daysCount = Math.max(1, Math.round((new Date(ey, em - 1, ed) - new Date(sy, sm - 1, sd)) / 86400000) + 1);
+                const periodLabel = dEnd !== dStart
+                    ? `${formatYmdDisplayFr(dStart)} &rarr; ${formatYmdDisplayFr(dEnd)}`
+                    : formatYmdDisplayFr(dStart);
+                const hoursLabel = (r.heure_debut || r.heure_fin)
+                    ? `${escapeSalleHtml(r.heure_debut || "?")} - ${escapeSalleHtml(r.heure_fin || "?")}`
+                    : `<span style="color: var(--text-muted);">Journée</span>`;
+
+                let statutBadge = `<span class="badge badge-success">Confirmée</span>`;
+                if (r.statut === "Option / En attente") {
+                    statutBadge = `<span class="badge badge-warning">Option</span>`;
+                } else if (r.statut === "Annulée") {
+                    statutBadge = `<span class="badge badge-danger">Annulée</span>`;
+                }
+
+                const contactParts = [];
+                if (r.locataire) contactParts.push(`<strong>${escapeSalleHtml(r.locataire)}</strong>`);
+                if (r.telephone) contactParts.push(`<span style="font-size: 0.78rem; color: var(--text-muted);">${escapeSalleHtml(r.telephone)}</span>`);
+                if (r.email) contactParts.push(`<span style="font-size: 0.78rem; color: var(--text-muted);">${escapeSalleHtml(r.email)}</span>`);
+
+                const tarifVal = Number(r.tarif) || 0;
+                const cautionVal = Number(r.caution) || 0;
+                const tarifHtml = `<strong>${tarifVal.toFixed(2)} €</strong>` +
+                    (cautionVal > 0 ? `<div style="font-size: 0.75rem; color: var(--text-muted);">Caution: ${cautionVal.toFixed(2)} €</div>` : "");
+
+                const actionsHtml = canWrite
+                    ? `<div class="action-buttons">
+                            <button type="button" class="btn btn-secondary btn-sm btn-icon-only" onclick="editSalleReservation('${escapeSalleHtml(r.id)}')" title="Modifier">
+                                <i data-lucide="edit-2"></i>
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm btn-icon-only" onclick="deleteSalleReservation('${escapeSalleHtml(r.id)}')" title="Supprimer">
+                                <i data-lucide="trash-2"></i>
+                            </button>
+                        </div>`
+                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="editSalleReservation('${escapeSalleHtml(r.id)}')">Voir</button>`;
+
+                rowsHtml += `
+                    <tr>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="width: 12px; height: 12px; border-radius: 3px; background: ${color}; flex-shrink: 0; display: inline-block;"></span>
+                                <div>
+                                    <div style="font-weight: 600;">${escapeSalleHtml(r.titre)}</div>
+                                    ${r.commentaire ? `<div style="font-size: 0.75rem; color: var(--text-muted);">${escapeSalleHtml(r.commentaire)}</div>` : ""}
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div>${periodLabel}</div>
+                            <span class="badge" style="background: rgba(79,70,229,0.1); color: var(--primary); font-size: 0.7rem;">${daysCount} jour${daysCount > 1 ? "s" : ""}</span>
+                        </td>
+                        <td>${hoursLabel}</td>
+                        <td><div style="display: flex; flex-direction: column; gap: 2px;">${contactParts.join("") || '<span style="color: var(--text-muted);">—</span>'}</div></td>
+                        <td>${escapeSalleHtml(r.type_reservation || "Particulier")}</td>
+                        <td>${statutBadge}</td>
+                        <td>${tarifHtml}</td>
+                        <td>${actionsHtml}</td>
+                    </tr>
+                `;
+            });
+            listBody.innerHTML = rowsHtml;
+        }
+    }
+
+    safeCreateIcons();
+}
+
+function selectSalleColor(hex, isManual = true) {
+    const clean = sanitizeSalleColor(hex);
+    if (isManual) salleColorManuallyPicked = true;
+    const colorInput = document.getElementById("salle-couleur");
+    if (colorInput) colorInput.value = clean;
+    document.querySelectorAll("#salle-color-swatches .salle-swatch").forEach(btn => {
+        const btnColor = (btn.getAttribute("data-color") || "").toLowerCase();
+        btn.classList.toggle("active", btnColor === clean.toLowerCase());
+    });
+}
+
+function onSalleTypeChange() {
+    if (salleColorManuallyPicked) return;
+    const typeVal = document.getElementById("salle-type")?.value || "Particulier";
+    const defaultColor = SALLE_TYPE_DEFAULT_COLORS[typeVal] || "#0284c7";
+    selectSalleColor(defaultColor, false);
+}
+
+function syncSalleEndDateMin() {
+    const startEl = document.getElementById("salle-date-debut");
+    const endEl = document.getElementById("salle-date-fin");
+    if (!startEl || !endEl || !startEl.value) return;
+    endEl.min = startEl.value;
+    if (!endEl.value || endEl.value < startEl.value) {
+        endEl.value = startEl.value;
+    }
+}
+
+function openSalleModalForDate(dateStr = null) {
+    if (!hasWritePermission("salle")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+    const form = document.getElementById("form-salle");
+    if (form) form.reset();
+
+    const now = new Date();
+    const maxDay = new Date(salleActiveYear, now.getMonth() + 1, 0).getDate();
+    const defaultDate = dateStr || formatYmdParts(salleActiveYear, now.getMonth(), Math.min(now.getDate(), maxDay));
+    document.getElementById("salle-res-id").value = "";
+    document.getElementById("modal-salle-title").innerText = "Nouvelle Réservation — Salle des Fêtes";
+    document.getElementById("salle-date-debut").value = defaultDate;
+    document.getElementById("salle-date-fin").value = defaultDate;
+    document.getElementById("salle-date-fin").min = defaultDate;
+    document.getElementById("salle-type").value = "Particulier";
+    document.getElementById("salle-statut").value = "Confirmée";
+
+    const deleteBtn = document.getElementById("btn-delete-salle");
+    if (deleteBtn) deleteBtn.style.display = "none";
+
+    salleColorManuallyPicked = false;
+    selectSalleColor(SALLE_TYPE_DEFAULT_COLORS["Particulier"], false);
+
+    openModal("modal-salle");
+    safeCreateIcons();
+}
+
+function editSalleReservation(id) {
+    const r = (STATE.salleReservations || []).find(item => item.id === id);
+    if (!r) return;
+
+    document.getElementById("salle-res-id").value = r.id;
+    document.getElementById("modal-salle-title").innerText = `Réservation — ${r.titre || "Salle des Fêtes"}`;
+    document.getElementById("salle-date-debut").value = r.date_debut || "";
+    document.getElementById("salle-date-fin").value = r.date_fin || r.date_debut || "";
+    document.getElementById("salle-date-fin").min = r.date_debut || "";
+    document.getElementById("salle-heure-debut").value = r.heure_debut || "";
+    document.getElementById("salle-heure-fin").value = r.heure_fin || "";
+    document.getElementById("salle-titre").value = r.titre || "";
+    document.getElementById("salle-locataire").value = r.locataire || "";
+    document.getElementById("salle-telephone").value = r.telephone || "";
+    document.getElementById("salle-email").value = r.email || "";
+    document.getElementById("salle-type").value = r.type_reservation || "Particulier";
+    document.getElementById("salle-statut").value = r.statut || "Confirmée";
+    document.getElementById("salle-tarif").value = r.tarif ? Number(r.tarif) : "";
+    document.getElementById("salle-caution").value = r.caution ? Number(r.caution) : "";
+    document.getElementById("salle-commentaire").value = r.commentaire || "";
+
+    salleColorManuallyPicked = true;
+    selectSalleColor(r.couleur || SALLE_TYPE_DEFAULT_COLORS[r.type_reservation] || "#0284c7", true);
+
+    const deleteBtn = document.getElementById("btn-delete-salle");
+    if (deleteBtn) {
+        deleteBtn.style.display = hasWritePermission("salle") ? "inline-flex" : "none";
+    }
+
+    openModal("modal-salle");
+    safeCreateIcons();
+}
+
+async function saveSalleReservation(e) {
+    e.preventDefault();
+    if (!hasWritePermission("salle")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    const existingId = document.getElementById("salle-res-id").value.trim();
+    const date_debut = document.getElementById("salle-date-debut").value;
+    const date_fin = document.getElementById("salle-date-fin").value || date_debut;
+    const titre = document.getElementById("salle-titre").value.trim();
+
+    if (!date_debut || !titre) {
+        alert("Veuillez renseigner la date de début et l'objet de la réservation.");
+        return;
+    }
+    if (date_fin < date_debut) {
+        alert("La date de fin ne peut pas être antérieure à la date de début.");
+        return;
+    }
+
+    const existingObj = existingId ? (STATE.salleReservations || []).find(r => r.id === existingId) : null;
+    const id = existingId || ("salle-" + Date.now() + "-" + Math.random().toString(36).substr(2, 5));
+
+    const record = {
+        id,
+        date_debut,
+        date_fin,
+        heure_debut: document.getElementById("salle-heure-debut").value.trim(),
+        heure_fin: document.getElementById("salle-heure-fin").value.trim(),
+        titre,
+        locataire: document.getElementById("salle-locataire").value.trim(),
+        telephone: document.getElementById("salle-telephone").value.trim(),
+        email: document.getElementById("salle-email").value.trim(),
+        type_reservation: document.getElementById("salle-type").value || "Particulier",
+        statut: document.getElementById("salle-statut").value || "Confirmée",
+        couleur: sanitizeSalleColor(document.getElementById("salle-couleur").value),
+        tarif: Number(document.getElementById("salle-tarif").value) || 0,
+        caution: Number(document.getElementById("salle-caution").value) || 0,
+        commentaire: document.getElementById("salle-commentaire").value.trim(),
+        created_at: existingObj?.created_at || new Date().toISOString()
+    };
+
+    try {
+        if (dbMode === "supabase" && window.supabaseClient) {
+            if (salleStorageMode === "table") {
+                const payload = sanitizeForPostgres("salle_reservations", record);
+                const { error } = await window.supabaseClient.from("salle_reservations").upsert(payload);
+                if (error) {
+                    if (isMissingSalleTableError(error)) {
+                        salleStorageMode = "settings_fallback";
+                        updateSalleSupabaseNotice();
+                    } else {
+                        throw error;
+                    }
+                }
+            }
+            if (salleStorageMode === "settings_fallback") {
+                const nextList = [...(STATE.salleReservations || [])];
+                const idx = nextList.findIndex(r => r.id === id);
+                if (idx >= 0) nextList[idx] = record;
+                else nextList.push(record);
+                await db.collection("settings").doc("salle_reservations").set({ items: nextList });
+            }
+        } else if (isCloudDb()) {
+            await db.collection("salleReservations").doc(id).set(record);
+        }
+
+        if (!Array.isArray(STATE.salleReservations)) STATE.salleReservations = [];
+        const idx = STATE.salleReservations.findIndex(r => r.id === id);
+        if (idx >= 0) STATE.salleReservations[idx] = record;
+        else STATE.salleReservations.push(record);
+
+        saveState();
+        closeModal("modal-salle");
+        refreshAllViews();
+    } catch (err) {
+        console.error("Erreur sauvegarde réservation salle:", err);
+        alert("Erreur lors de l'enregistrement de la réservation : " + (err.message || err));
+    }
+}
+
+async function deleteSalleReservation(id) {
+    if (!hasWritePermission("salle")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+    if (!id || !confirm("Voulez-vous vraiment supprimer cette réservation de la Salle des Fêtes ?")) return;
+
+    try {
+        const nextList = (STATE.salleReservations || []).filter(r => r.id !== id);
+        if (dbMode === "supabase" && window.supabaseClient) {
+            if (salleStorageMode === "table") {
+                const { error } = await window.supabaseClient.from("salle_reservations").delete().eq("id", id);
+                if (error) {
+                    if (isMissingSalleTableError(error)) {
+                        salleStorageMode = "settings_fallback";
+                        updateSalleSupabaseNotice();
+                    } else {
+                        throw error;
+                    }
+                }
+            }
+            if (salleStorageMode === "settings_fallback") {
+                await db.collection("settings").doc("salle_reservations").set({ items: nextList });
+            }
+        } else if (isCloudDb()) {
+            await db.collection("salleReservations").doc(id).delete();
+        }
+
+        STATE.salleReservations = nextList;
+        saveState();
+        closeModal("modal-salle");
+        refreshAllViews();
+    } catch (err) {
+        console.error("Erreur suppression réservation salle:", err);
+        alert("Erreur lors de la suppression : " + (err.message || err));
+    }
+}
+
+function deleteSalleReservationFromModal() {
+    const id = document.getElementById("salle-res-id")?.value;
+    if (id) deleteSalleReservation(id);
 }
 
 // ============================================================================
@@ -5120,6 +5882,9 @@ async function migrateLocalToSupabase() {
             'notes', 'feteRuraleStands', 'feteRuraleReceipts', 'feteRuraleExpenses',
             'feteRuralePartners', 'profiles', 'evolutionNotes'
         ];
+        if (salleStorageMode === 'table') {
+            collections.push('salleReservations');
+        }
         
         let totalSynced = 0;
         for (const col of collections) {
@@ -5127,11 +5892,15 @@ async function migrateLocalToSupabase() {
             const items = STATE[col] || [];
             if (items.length > 0) {
                 for (const item of items) {
-                    const payload = { ...item };
+                    const payload = sanitizeForPostgres(tbl, { ...item });
                     await window.supabaseClient.from(tbl).upsert(payload);
                     totalSynced++;
                 }
             }
+        }
+        if (salleStorageMode !== 'table' && Array.isArray(STATE.salleReservations) && STATE.salleReservations.length > 0) {
+            await db.collection("settings").doc("salle_reservations").set({ items: STATE.salleReservations });
+            totalSynced += STATE.salleReservations.length;
         }
         alert(`Synchronisation vers Supabase réussie ! ${totalSynced} éléments synchronisés.`);
         refreshAllViews();
@@ -5161,6 +5930,7 @@ async function syncFromSupabase() {
                 STATE[col] = data;
             }
         }
+        await syncSalleReservationsFromSupabaseOnce();
         alert("Données rechargées avec succès depuis Supabase !");
         refreshAllViews();
     } catch (err) {
@@ -7266,7 +8036,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.27";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.28";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -7285,8 +8055,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.27" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.27" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.28" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.28" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -7463,7 +8233,7 @@ function getPermForTab(profile, tabId) {
 function applyPermissionsToUI() {
     const profile = STATE.currentUserProfile;
     // Real sidebar tab IDs (excluding settings which is admin-only)
-    const tabs = ["dashboard", "adherents", "tennis", "comptabilite", "bilan", "manifestations", "reserve", "investissements", "notes"];
+    const tabs = ["dashboard", "adherents", "tennis", "salle", "comptabilite", "bilan", "manifestations", "reserve", "investissements", "notes"];
     
     // Update sidebar profile name and login/logout button display
     const profileNameSpan = document.getElementById("sidebar-profile-name");
@@ -7576,7 +8346,7 @@ function applyPermissionsToUI() {
                         el.title.toLowerCase().includes("ajouter") ||
                         el.title.toLowerCase().includes("récupérer")
                     )) ||
-                    (el.tagName === "BUTTON" && !el.classList.contains("nav-item") && !onclick.includes("toggleSort") && !onclick.includes("closeModal") && !onclick.includes("changePeriod") && !onclick.includes("changeWeek") && !onclick.includes("show") && !onclick.includes("openFeteImageViewer"));
+                    (el.tagName === "BUTTON" && !el.classList.contains("nav-item") && !onclick.includes("toggleSort") && !onclick.includes("closeModal") && !onclick.includes("changePeriod") && !onclick.includes("changeWeek") && !onclick.includes("changeSalleYear") && !onclick.includes("setSalleYear") && !onclick.includes("show") && !onclick.includes("openFeteImageViewer"));
                     
                 if (isWriteAction) {
                     if (perm === "lecture seule") {
@@ -9366,6 +10136,35 @@ function exportFullDatabaseToExcel() {
     appendSheetWithAutoCols(wb, [headersTennis, ...tennisRows], "Réservations Tennis");
 
     // -------------------------------------------------------------
+    // 11b. RÉSERVATIONS SALLE DES FÊTES
+    // -------------------------------------------------------------
+    const headersSalle = [
+        "Date Début (AAAA-MM-JJ)", "Date Fin (AAAA-MM-JJ)", "Heure Début", "Heure Fin",
+        "Événement / Objet", "Locataire / Responsable", "Téléphone", "Email",
+        "Type", "Statut", "Couleur", "Tarif (€)", "Caution (€)", "Commentaire", "ID"
+    ];
+    const salleRows = [...(STATE.salleReservations || [])]
+        .sort((a, b) => (a.date_debut || "").localeCompare(b.date_debut || ""))
+        .map(r => [
+            r.date_debut || "",
+            r.date_fin || r.date_debut || "",
+            r.heure_debut || "",
+            r.heure_fin || "",
+            r.titre || "",
+            r.locataire || "",
+            r.telephone || "",
+            r.email || "",
+            r.type_reservation || "",
+            r.statut || "Confirmée",
+            r.couleur || "",
+            Number(r.tarif) || 0,
+            Number(r.caution) || 0,
+            r.commentaire || "",
+            r.id || ""
+        ]);
+    appendSheetWithAutoCols(wb, [headersSalle, ...salleRows], "Salle des Fêtes");
+
+    // -------------------------------------------------------------
     // 12. ÉQUIPEMENTS PARTAGÉS (PRÊT DE MATÉRIEL)
     // -------------------------------------------------------------
     const headersEquip = [
@@ -10275,6 +11074,9 @@ async function resetDatabaseForTesting(mode = 'transactions') {
     } else if (isTotal) {
         confirmMessage = "🔥 ATTENTION RÉINITIALISATION TOTALE (RAZ TOTALE) :\n\nVoulez-vous vraiment effacer TOUTES les données de la base ?\n• Transactions comptables\n• Manifestations & Stands\n• Adhérents & Cotisations\n• Investissements & Notes\n\nVos paramètres (catégories, profils, équipements partagés) seront conservés.\n\nConfirmer l'effacement TOTAL ?";
         collectionsToClear = ["transactions", "investissements", "manifestations", "feteRuraleStands", "feteRuraleReceipts", "feteRuraleExpenses", "feteRuralePartners", "adherents", "notes", "reservations"];
+        if (salleStorageMode === 'table') {
+            collectionsToClear.push("salleReservations");
+        }
         successMessage = "🔥 Remise à Zéro TOTALE effectuée !\n\nToutes les transactions, manifestations, adhérents et notes ont été effacés de la base.\nVos paramètres et catégories restent conservés.";
     } else {
         confirmMessage = "⚠️ ATTENTION RÉINITIALISATION (RAZ COMPTA & MANIFESTATIONS) :\n\nVoulez-vous effacer les données de Comptabilité (transactions, investissements) ET de Manifestations ?\n\nVos adhérents, catégories et paramètres seront STRICTEMENT CONSERVÉS.\n\nConfirmer l'effacement ?";
@@ -10298,6 +11100,7 @@ async function resetDatabaseForTesting(mode = 'transactions') {
         STATE.adherents = [];
         STATE.notes = [];
         STATE.reservations = [];
+        STATE.salleReservations = [];
     }
 
     // Always update LocalStorage cache
@@ -10310,6 +11113,9 @@ async function resetDatabaseForTesting(mode = 'transactions') {
                 for (const colName of collectionsToClear) {
                     const tbl = getTableName(colName);
                     await window.supabaseClient.from(tbl).delete().neq('id', '___never___');
+                }
+                if (isTotal && salleStorageMode === 'settings_fallback') {
+                    await db.collection("settings").doc("salle_reservations").set({ items: [] });
                 }
             } else {
                 for (const colName of collectionsToClear) {

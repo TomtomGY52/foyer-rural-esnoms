@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.27`** (datée du *29 novembre 2026*).
+- **Version actuelle** : **`v8.28`** (datée du *6 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -114,6 +114,7 @@
    - `produits` : Boissons et réserve, prix vente, stock réel, seuils d'alerte.
    - `investissements` : Biens amortissables, matériel durable, date achat, état.
    - `reservations` : Réservations du court de tennis par créneau d'1h.
+   - `salle_reservations` : Réservations de la Salle des Fêtes (`date_debut`, `date_fin`, `titre`, `locataire`, `telephone`, `email`, `type_reservation`, `statut`, `couleur`, `heure_debut`, `heure_fin`, `tarif`, `caution`, `commentaire`). Script SQL dans `supabase_salle_reservations.sql`.
    - `shared_equipments` : Matériel partagé (barnums, friteuses...), grille tarifaire, caution.
    - `partner_associations` : Associations partenaires empruntant du matériel.
    - `notes` : Notes et comptes-rendus de réunions.
@@ -260,6 +261,16 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
 - **Synchronisation en Temps Réel** :
   - Mise à jour instantanée de ces 4 compteurs lors des saisies de nouveaux produits, modifications de prix/stock, suppressions, ajustements lors de l'inventaire de fin d'année et réception d'événements Supabase Realtime.
   - Prise en charge native dans `setupNavigation` pour garantir un affichage fluide dès l'ouverture de l'onglet.
+
+### L. Planning Annuel & Réservations de la Salle des Fêtes (v8.28)
+- **Onglet dédié `tab-salle` (Salle des Fêtes)** :
+  - **Calendrier Annuel sur 12 colonnes mensuelles** (Janvier à Décembre × 31 jours) mettant en évidence les week-ends, la date du jour et les jours non valides.
+  - **Codes Couleur Personnalisables** : Palette de 8 couleurs associées par défaut aux types (`Particulier`, `Association / Foyer`, `Commune / Mairie`, `Mariage / Fête`, `Réunion`, `Autre`) + sélecteur couleur personnalisé (`<input type="color">`) pour distinguer visuellement chaque réservation.
+  - **Plages Multi-Jours & Statuts** : Support des réservations sur un ou plusieurs jours (`date_debut` → `date_fin`), horaires optionnels, statut (`Confirmée`, `Option / En attente`, `Annulée`), coordonnées locataire, tarif, caution et remarques.
+  - **Persistance Supabase Double Mode** :
+    - Mode principal : table PostgreSQL dédiée `public.salle_reservations` (`supabase_salle_reservations.sql`) avec RLS `authenticated` et abonnement Supabase Realtime.
+    - Mode compatibilité automatique : si `public.salle_reservations` n'existe pas encore dans Supabase (`PGRST205`), bascule transparente sur le document `settings` (`id = 'salle_reservations'`) avec migration automatique dès la création de la table SQL.
+  - **Export Excel & Droits d'Accès** : Onglet `"Salle des Fêtes"` ajouté à l'export `.xlsx` et gestion des permissions par profil (`lecture/ecriture`, `lecture seule`, `masqué`).
 
 ---
 
