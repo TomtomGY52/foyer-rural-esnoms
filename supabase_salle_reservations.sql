@@ -19,8 +19,21 @@ CREATE TABLE IF NOT EXISTS public.salle_reservations (
     tarif numeric DEFAULT 0,
     caution numeric DEFAULT 0,
     commentaire text,
+    transaction_id text,
+    moyen_payement text DEFAULT 'Virement',
+    paye boolean DEFAULT false,
+    num_cheque text,
+    cheque_encaisse boolean DEFAULT false,
+    moyen_payement_info text,
     created_at timestamptz DEFAULT now()
 );
+
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS transaction_id text;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS moyen_payement text DEFAULT 'Virement';
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS paye boolean DEFAULT false;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS num_cheque text;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS cheque_encaisse boolean DEFAULT false;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS moyen_payement_info text;
 
 CREATE INDEX IF NOT EXISTS idx_salle_reservations_dates
     ON public.salle_reservations (date_debut, date_fin);

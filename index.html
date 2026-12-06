@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.29">
+    <link rel="stylesheet" href="index.css?v=8.30">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.29">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.29">
-    <link rel="manifest" href="manifest.json?v=8.29">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.29">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.30">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.30">
+    <link rel="manifest" href="manifest.json?v=8.30">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.30">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.29')
+                navigator.serviceWorker.register('sw.js?v=8.30')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.29"></script>
+    <script src="lucide.min.js?v=8.30"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.29" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.30" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.29" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.30" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.29" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.30" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -1210,13 +1210,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.29
+                            v8.30
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 6 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                🎨 <strong>Verrouillage Couleur par Type de Réservation — Salle des Fêtes (v8.29)</strong> : Suppression du sélecteur de couleur manuel dans le planning de la Salle des Fêtes. La couleur affichée dans le calendrier annuel et la liste est désormais déterminée exclusivement par le <em>Type de réservation</em> sélectionné (Particulier, Association / Foyer, Commune / Mairie, Mariage / Grande Fête, Réunion / AG, Autre), en cohérence avec la légende.
+                                💶 <strong>Synchronisation Automatique Recette Location Salle (v8.30)</strong> : Lorsqu'une réservation de la Salle des Fêtes comporte un tarif de location (&gt; 0 €), une ligne de Recette est automatiquement créée, mise à jour et synchronisée dans Comptabilité sous la catégorie <em>Location Salle</em> avec toutes les informations de la réservation (dates, horaires, locataire, contact, caution, moyen et statut de paiement), et supprimée en cas d'annulation ou de suppression. Correction également du rendu CSS des champs Téléphone et Heures dans la modale.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -2797,7 +2797,7 @@
                     </div>
                     <div class="form-group">
                         <label for="salle-statut">Statut</label>
-                        <select id="salle-statut">
+                        <select id="salle-statut" onchange="onSalleTarifOrPayChange()">
                             <option value="Confirmée">Confirmée</option>
                             <option value="Option / En attente">Option / En attente</option>
                             <option value="Annulée">Annulée</option>
@@ -2823,12 +2823,50 @@
                     </div>
                     <div class="form-group">
                         <label for="salle-tarif">Tarif Location (€)</label>
-                        <input type="number" id="salle-tarif" step="0.01" min="0" placeholder="0.00">
+                        <input type="number" id="salle-tarif" step="0.01" min="0" placeholder="0.00" oninput="onSalleTarifOrPayChange()">
                     </div>
                     <div class="form-group">
                         <label for="salle-caution">Caution (€)</label>
                         <input type="number" id="salle-caution" step="0.01" min="0" placeholder="0.00">
                     </div>
+                </div>
+
+                <div id="salle-payment-row" style="display: none; background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+                    <div id="salle-payment-sync-info" style="font-size: 0.8rem; color: var(--secondary); font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                        <i data-lucide="receipt" style="width: 14px; height: 14px;"></i>
+                        <span>Une recette sera automatiquement créée/mise à jour dans Comptabilité (« Location Salle »).</span>
+                    </div>
+                    <div class="form-row" style="margin-bottom: 8px;">
+                        <div class="form-group">
+                            <label for="salle-moyen-payement">Moyen de paiement</label>
+                            <select id="salle-moyen-payement" onchange="onSalleTarifOrPayChange()">
+                                <option value="Virement">Virement</option>
+                                <option value="Chèque">Chèque</option>
+                                <option value="Espèces">Espèces</option>
+                                <option value="Carte Bancaire">Carte Bancaire</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="salle-moyen-info">Réf. / Info paiement</label>
+                            <input type="text" id="salle-moyen-info" placeholder="Ex: Virement du ..., Reçu n°...">
+                        </div>
+                    </div>
+                    <div id="salle-cheque-fields" class="form-row" style="display: none; margin-bottom: 8px;">
+                        <div class="form-group">
+                            <label for="salle-num-cheque">N° du chèque</label>
+                            <input type="text" id="salle-num-cheque" placeholder="Ex: 1234567">
+                        </div>
+                        <div class="form-group" style="display: flex; align-items: flex-end; padding-bottom: 6px;">
+                            <label class="checkbox-label" style="margin: 0;">
+                                <input type="checkbox" id="salle-cheque-encaisse">
+                                <span>Chèque encaissé</span>
+                            </label>
+                        </div>
+                    </div>
+                    <label class="checkbox-label" style="margin: 0; font-weight: 500;">
+                        <input type="checkbox" id="salle-paye">
+                        <span>Location réglée (Payé en comptabilité)</span>
+                    </label>
                 </div>
 
                 <div class="form-group">
@@ -2877,6 +2915,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.29"></script>
+    <script src="app.js?v=8.30"></script>
 </body>
 </html>

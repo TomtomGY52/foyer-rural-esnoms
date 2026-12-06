@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.29";
+const APP_VERSION = "8.30";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -467,7 +467,7 @@ const TABLE_COLUMNS = {
     investissements: ['id', 'libelle', 'date_acquisition', 'montant_achat', 'duree_amortissement_ans', 'etat', 'moyen_payement', 'num_cheque', 'cheque_encaisse', 'remarques', 'valeur_residuelle', 'created_at'],
     produits: ['id', 'nom_boisson', 'prix', 'quantite_stock', 'seuil_alerte', 'unite', 'contenance', 'categorie_stock', 'created_at'],
     reservations: ['id', 'date', 'hour', 'adherent_id', 'court', 'created_at'],
-    salle_reservations: ['id', 'date_debut', 'date_fin', 'titre', 'locataire', 'telephone', 'email', 'type_reservation', 'statut', 'couleur', 'heure_debut', 'heure_fin', 'tarif', 'caution', 'commentaire', 'created_at'],
+    salle_reservations: ['id', 'date_debut', 'date_fin', 'titre', 'locataire', 'telephone', 'email', 'type_reservation', 'statut', 'couleur', 'heure_debut', 'heure_fin', 'tarif', 'caution', 'commentaire', 'transaction_id', 'moyen_payement', 'paye', 'num_cheque', 'cheque_encaisse', 'moyen_payement_info', 'created_at'],
     notes: ['id', 'titre', 'date_reunion', 'contenu', 'manifestation_id', 'created_at'],
     transactions: ['id', 'type_flux', 'date_transaction', 'categorie_id', 'description', 'montant', 'quantite', 'prix', 'moyen_payement', 'paye', 'num_cheque', 'cheque_encaisse', 'date_encaissement', 'adherent_id', 'manifestation_id', 'investissement_id', 'produit_id', 'equipement_id', 'shared_equipment_id', 'num_recu', 'facture_client_nom', 'facture_numero', 'reallocated', 'created_at', 'exercice', 'categorie_nom', 'manifestation_nom', 'statut', 'prix_unitaire'],
     fete_rurale_stands: ['id', 'nom', 'fond_de_caisse', 'manifestation_id', 'created_at'],
@@ -842,7 +842,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.29";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.30";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -2488,8 +2488,21 @@ CREATE TABLE IF NOT EXISTS public.salle_reservations (
     tarif numeric DEFAULT 0,
     caution numeric DEFAULT 0,
     commentaire text,
+    transaction_id text,
+    moyen_payement text DEFAULT 'Virement',
+    paye boolean DEFAULT false,
+    num_cheque text,
+    cheque_encaisse boolean DEFAULT false,
+    moyen_payement_info text,
     created_at timestamptz DEFAULT now()
 );
+
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS transaction_id text;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS moyen_payement text DEFAULT 'Virement';
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS paye boolean DEFAULT false;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS num_cheque text;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS cheque_encaisse boolean DEFAULT false;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS moyen_payement_info text;
 
 CREATE INDEX IF NOT EXISTS idx_salle_reservations_dates
     ON public.salle_reservations (date_debut, date_fin);
@@ -3014,6 +3027,163 @@ function syncSalleEndDateMin() {
     }
 }
 
+function onSalleTarifOrPayChange() {
+    const tarif = Number(document.getElementById("salle-tarif")?.value) || 0;
+    const statut = document.getElementById("salle-statut")?.value || "Confirmée";
+    const moyen = document.getElementById("salle-moyen-payement")?.value || "Virement";
+
+    const payRow = document.getElementById("salle-payment-row");
+    const syncInfo = document.getElementById("salle-payment-sync-info");
+    const chequeFields = document.getElementById("salle-cheque-fields");
+
+    if (payRow) {
+        payRow.style.display = tarif > 0 ? "block" : "none";
+    }
+    if (chequeFields) {
+        chequeFields.style.display = (tarif > 0 && moyen === "Chèque") ? "flex" : "none";
+    }
+    if (syncInfo) {
+        if (statut === "Annulée") {
+            syncInfo.style.color = "var(--danger)";
+            syncInfo.innerHTML = `<i data-lucide="alert-circle" style="width: 14px; height: 14px;"></i><span>Réservation annulée : aucune recette ne sera comptabilisée (la recette liée éventuelle sera supprimée).</span>`;
+        } else {
+            syncInfo.style.color = "var(--secondary)";
+            syncInfo.innerHTML = `<i data-lucide="receipt" style="width: 14px; height: 14px;"></i><span>Une recette sera automatiquement créée/mise à jour dans Comptabilité (« Location Salle »).</span>`;
+        }
+        safeCreateIcons();
+    }
+}
+
+async function ensureLocationSalleCategory() {
+    if (!Array.isArray(STATE.categories)) STATE.categories = [];
+    let cat = STATE.categories.find(c =>
+        c.type === "Recette" && c.libelle && c.libelle.trim().toLowerCase() === "location salle"
+    );
+    if (cat) return cat;
+
+    cat = {
+        id: "cat-location-salle",
+        libelle: "Location Salle",
+        type: "Recette"
+    };
+    STATE.categories.push(cat);
+    if (isCloudDb()) {
+        await db.collection("categories").doc(cat.id).set(cat);
+    } else {
+        saveState();
+    }
+    return cat;
+}
+
+function buildSalleTransactionDescription(record) {
+    const startFr = formatYmdDisplayFr(record.date_debut);
+    const endFr = formatYmdDisplayFr(record.date_fin || record.date_debut);
+    const datePart = (record.date_fin && record.date_fin !== record.date_debut)
+        ? `Du ${startFr} au ${endFr}`
+        : startFr;
+    let timePart = "";
+    if (record.heure_debut || record.heure_fin) {
+        timePart = ` (${record.heure_debut || "?"} - ${record.heure_fin || "?"})`;
+    }
+
+    const details = [
+        `Location Salle — ${record.titre} (${datePart}${timePart})`,
+        `Type: ${record.type_reservation || "Particulier"}`
+    ];
+    if (record.locataire) details.push(`Locataire: ${record.locataire}`);
+    if (record.telephone) details.push(`Tél: ${record.telephone}`);
+    if (record.email) details.push(`Email: ${record.email}`);
+    if (Number(record.caution) > 0) details.push(`Caution: ${Number(record.caution).toFixed(2)} €`);
+    if (record.statut && record.statut !== "Confirmée") details.push(`Statut: ${record.statut}`);
+    if (record.commentaire) details.push(`Remarques: ${record.commentaire}`);
+    return details.join(" | ");
+}
+
+async function upsertSalleLinkedTransaction(record) {
+    const cat = await ensureLocationSalleCategory();
+    const txId = record.transaction_id || ("tx-salle-" + record.id);
+    if (!Array.isArray(STATE.transactions)) STATE.transactions = [];
+    const existingTx = STATE.transactions.find(t => t.id === txId);
+
+    const montant = Number(record.tarif) || 0;
+    const isPaid = !!record.paye;
+    const isRapproche = !!(existingTx && existingTx.rapproche);
+    const moyen = record.moyen_payement || "Virement";
+    const moyenInfo = record.moyen_payement_info || "";
+
+    const txObj = {
+        id: txId,
+        type_flux: "Recette",
+        date_transaction: record.date_debut,
+        categorie_id: cat.id,
+        categorie_nom: cat.libelle,
+        description: buildSalleTransactionDescription(record),
+        montant,
+        quantite: 1,
+        prix: montant,
+        prix_unitaire: montant,
+        moyen_payement: moyen,
+        paye: isPaid,
+        num_cheque: moyen === "Chèque" ? (record.num_cheque || "") : "",
+        cheque_encaisse: moyen === "Chèque" ? !!record.cheque_encaisse : false,
+        date_encaissement: existingTx?.date_encaissement || "",
+        adherent_id: "",
+        manifestation_id: "",
+        investissement_id: "",
+        produit_id: "",
+        equipement_id: "",
+        shared_equipment_id: "",
+        num_recu: moyenInfo,
+        moyen_payement_info: moyenInfo,
+        facture_client_nom: record.locataire || "",
+        facture_numero: existingTx?.facture_numero || "",
+        reallocated: !!(existingTx && existingTx.reallocated),
+        rapproche: isRapproche,
+        statut: isRapproche ? "Rapproché" : (isPaid ? "Payé" : "En attente"),
+        exercice: typeof getPeriodForDate === "function" ? getPeriodForDate(record.date_debut) : STATE.currentPeriod,
+        created_at: existingTx?.created_at || record.created_at || new Date().toISOString()
+    };
+
+    if (isCloudDb()) {
+        await db.collection("transactions").doc(txId).set(txObj);
+    }
+
+    const txIdx = STATE.transactions.findIndex(t => t.id === txId);
+    if (txIdx >= 0) STATE.transactions[txIdx] = txObj;
+    else STATE.transactions.push(txObj);
+
+    return txId;
+}
+
+async function deleteSalleLinkedTransaction(txId) {
+    if (!txId) return;
+    if (isCloudDb()) {
+        await db.collection("transactions").doc(txId).delete();
+    }
+    if (Array.isArray(STATE.transactions)) {
+        STATE.transactions = STATE.transactions.filter(t => t.id !== txId);
+    }
+}
+
+async function clearTransactionLinkFromSalle(txId) {
+    if (!txId || !Array.isArray(STATE.salleReservations)) return;
+    const linkedRes = STATE.salleReservations.find(r => r.transaction_id === txId || ("tx-salle-" + r.id) === txId);
+    if (!linkedRes || !linkedRes.transaction_id) return;
+
+    linkedRes.transaction_id = "";
+    try {
+        if (dbMode === "supabase" && window.supabaseClient && salleStorageMode === "table") {
+            await window.supabaseClient.from("salle_reservations").update({ transaction_id: null }).eq("id", linkedRes.id);
+        } else if (dbMode === "supabase" && salleStorageMode === "settings_fallback") {
+            await db.collection("settings").doc("salle_reservations").set({ items: STATE.salleReservations });
+        } else if (isCloudDb()) {
+            await db.collection("salleReservations").doc(linkedRes.id).update({ transaction_id: "" });
+        }
+    } catch (err) {
+        console.warn("Impossible de détacher transaction_id sur la réservation salle:", err);
+    }
+}
+
 function openSalleModalForDate(dateStr = null) {
     if (!hasWritePermission("salle")) {
         alert("Action non autorisée (lecture seule).");
@@ -3032,11 +3202,17 @@ function openSalleModalForDate(dateStr = null) {
     document.getElementById("salle-date-fin").min = defaultDate;
     document.getElementById("salle-type").value = "Particulier";
     document.getElementById("salle-statut").value = "Confirmée";
+    document.getElementById("salle-moyen-payement").value = "Virement";
+    document.getElementById("salle-moyen-info").value = "";
+    document.getElementById("salle-num-cheque").value = "";
+    document.getElementById("salle-cheque-encaisse").checked = false;
+    document.getElementById("salle-paye").checked = false;
 
     const deleteBtn = document.getElementById("btn-delete-salle");
     if (deleteBtn) deleteBtn.style.display = "none";
 
     updateSalleTypeColorPreview("Particulier");
+    onSalleTarifOrPayChange();
 
     openModal("modal-salle");
     safeCreateIcons();
@@ -3063,7 +3239,15 @@ function editSalleReservation(id) {
     document.getElementById("salle-caution").value = r.caution ? Number(r.caution) : "";
     document.getElementById("salle-commentaire").value = r.commentaire || "";
 
+    const linkedTx = r.transaction_id ? (STATE.transactions || []).find(t => t.id === r.transaction_id) : null;
+    document.getElementById("salle-moyen-payement").value = r.moyen_payement || linkedTx?.moyen_payement || "Virement";
+    document.getElementById("salle-moyen-info").value = r.moyen_payement_info || linkedTx?.moyen_payement_info || linkedTx?.num_recu || "";
+    document.getElementById("salle-num-cheque").value = r.num_cheque || linkedTx?.num_cheque || "";
+    document.getElementById("salle-cheque-encaisse").checked = r.cheque_encaisse !== undefined ? !!r.cheque_encaisse : !!(linkedTx && linkedTx.cheque_encaisse);
+    document.getElementById("salle-paye").checked = r.paye !== undefined ? !!r.paye : !!(linkedTx && linkedTx.paye);
+
     updateSalleTypeColorPreview(r.type_reservation || "Particulier");
+    onSalleTarifOrPayChange();
 
     const deleteBtn = document.getElementById("btn-delete-salle");
     if (deleteBtn) {
@@ -3097,6 +3281,10 @@ async function saveSalleReservation(e) {
 
     const existingObj = existingId ? (STATE.salleReservations || []).find(r => r.id === existingId) : null;
     const id = existingId || ("salle-" + Date.now() + "-" + Math.random().toString(36).substr(2, 5));
+    const tarif = Number(document.getElementById("salle-tarif").value) || 0;
+    const statut = document.getElementById("salle-statut").value || "Confirmée";
+    const hasFee = tarif > 0;
+    const moyenPayement = hasFee ? (document.getElementById("salle-moyen-payement")?.value || "Virement") : "Virement";
 
     const record = {
         id,
@@ -3109,15 +3297,31 @@ async function saveSalleReservation(e) {
         telephone: document.getElementById("salle-telephone").value.trim(),
         email: document.getElementById("salle-email").value.trim(),
         type_reservation: document.getElementById("salle-type").value || "Particulier",
-        statut: document.getElementById("salle-statut").value || "Confirmée",
+        statut,
         couleur: getSalleColorForType(document.getElementById("salle-type").value || "Particulier"),
-        tarif: Number(document.getElementById("salle-tarif").value) || 0,
+        tarif,
         caution: Number(document.getElementById("salle-caution").value) || 0,
         commentaire: document.getElementById("salle-commentaire").value.trim(),
+        transaction_id: existingObj?.transaction_id || "",
+        moyen_payement: moyenPayement,
+        paye: hasFee ? !!document.getElementById("salle-paye")?.checked : false,
+        num_cheque: (hasFee && moyenPayement === "Chèque") ? (document.getElementById("salle-num-cheque")?.value.trim() || "") : "",
+        cheque_encaisse: (hasFee && moyenPayement === "Chèque") ? !!document.getElementById("salle-cheque-encaisse")?.checked : false,
+        moyen_payement_info: hasFee ? (document.getElementById("salle-moyen-info")?.value.trim() || "") : "",
         created_at: existingObj?.created_at || new Date().toISOString()
     };
 
     try {
+        const candidateTxId = record.transaction_id || ("tx-salle-" + id);
+        const hasLinkedTx = !!record.transaction_id || (STATE.transactions || []).some(t => t.id === candidateTxId);
+
+        if (record.tarif > 0 && record.statut !== "Annulée") {
+            record.transaction_id = await upsertSalleLinkedTransaction(record);
+        } else if (hasLinkedTx) {
+            await deleteSalleLinkedTransaction(candidateTxId);
+            record.transaction_id = "";
+        }
+
         if (dbMode === "supabase" && window.supabaseClient) {
             if (salleStorageMode === "table") {
                 const payload = sanitizeForPostgres("salle_reservations", record);
@@ -3164,6 +3368,12 @@ async function deleteSalleReservation(id) {
     if (!id || !confirm("Voulez-vous vraiment supprimer cette réservation de la Salle des Fêtes ?")) return;
 
     try {
+        const existingRes = (STATE.salleReservations || []).find(r => r.id === id);
+        const linkedTxId = existingRes?.transaction_id || ((STATE.transactions || []).some(t => t.id === "tx-salle-" + id) ? ("tx-salle-" + id) : "");
+        if (linkedTxId) {
+            await deleteSalleLinkedTransaction(linkedTxId);
+        }
+
         const nextList = (STATE.salleReservations || []).filter(r => r.id !== id);
         if (dbMode === "supabase" && window.supabaseClient) {
             if (salleStorageMode === "table") {
@@ -3954,6 +4164,9 @@ function deleteTransaction(id) {
     if (linkedExp) {
         deleteFeteData("feteRuraleExpenses", linkedExp.id);
     }
+
+    // Detach link if transaction came from a Salle des Fêtes booking
+    clearTransactionLinkFromSalle(id);
 
     if (isCloudDb()) {
         db.collection("transactions").doc(id).delete()
@@ -8032,7 +8245,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.29";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.30";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8051,8 +8264,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.29" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.29" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.30" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.30" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -10137,7 +10350,8 @@ function exportFullDatabaseToExcel() {
     const headersSalle = [
         "Date Début (AAAA-MM-JJ)", "Date Fin (AAAA-MM-JJ)", "Heure Début", "Heure Fin",
         "Événement / Objet", "Locataire / Responsable", "Téléphone", "Email",
-        "Type", "Statut", "Couleur", "Tarif (€)", "Caution (€)", "Commentaire", "ID"
+        "Type", "Statut", "Couleur", "Tarif (€)", "Caution (€)",
+        "Moyen Paiement", "Réglée", "ID Transaction Recette", "Commentaire", "ID"
     ];
     const salleRows = [...(STATE.salleReservations || [])]
         .sort((a, b) => (a.date_debut || "").localeCompare(b.date_debut || ""))
@@ -10155,6 +10369,9 @@ function exportFullDatabaseToExcel() {
             getSalleColorForType(r.type_reservation),
             Number(r.tarif) || 0,
             Number(r.caution) || 0,
+            r.moyen_payement || "",
+            r.paye ? "Oui" : "Non",
+            r.transaction_id || "",
             r.commentaire || "",
             r.id || ""
         ]);
