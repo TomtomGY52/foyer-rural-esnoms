@@ -2150,53 +2150,22 @@ tr:hover td {
     opacity: 0.9;
 }
 
-.salle-color-picker-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
-.salle-color-swatches {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.salle-swatch {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    border: 2px solid transparent;
-    cursor: pointer;
-    padding: 0;
-    transition: box-shadow 0.15s ease;
-}
-
-.salle-swatch.active {
-    border-color: #0f172a;
-    box-shadow: 0 0 0 2px #ffffff inset;
-}
-
-.salle-custom-color-label {
+.salle-type-color-info {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 0.82rem;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 0.78rem;
     color: var(--text-muted);
-    margin: 0;
 }
 
-.salle-custom-color-label input[type="color"] {
-    width: 34px;
-    height: 28px;
-    padding: 2px;
-    border-radius: 6px;
-    border: 1px solid var(--border-color);
-    cursor: pointer;
-    background: #ffffff;
+.salle-type-color-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    display: inline-block;
+    flex-shrink: 0;
+    border: 1px solid rgba(15, 23, 42, 0.12);
 }
 
 @media (max-width: 768px) {

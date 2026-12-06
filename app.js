@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.28";
+const APP_VERSION = "8.29";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -842,7 +842,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.28";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.29";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -2524,8 +2524,11 @@ END $$;`;
 
 let salleActiveYear = new Date().getFullYear();
 let salleStorageMode = 'local'; // 'table', 'settings_fallback', 'local'
-let salleColorManuallyPicked = false;
 let salleSyncUnsub = null;
+
+function getSalleColorForType(typeReservation) {
+    return SALLE_TYPE_DEFAULT_COLORS[typeReservation] || "#0284c7";
+}
 
 function escapeSalleHtml(str) {
     return String(str || "")
@@ -2869,14 +2872,14 @@ function renderSalleReservations() {
                         </div>
                     </td>`;
                 } else {
-                    const firstColor = sanitizeSalleColor(dayBookings[0].couleur || SALLE_TYPE_DEFAULT_COLORS[dayBookings[0].type_reservation]);
+                    const firstColor = getSalleColorForType(dayBookings[0].type_reservation);
                     const cellOnClick = dayBookings.length === 1
                         ? `editSalleReservation('${escapeSalleHtml(dayBookings[0].id)}')`
                         : `openSalleModalForDate('${dateStr}')`;
 
                     let pillsHtml = "";
                     dayBookings.forEach(b => {
-                        const color = sanitizeSalleColor(b.couleur || SALLE_TYPE_DEFAULT_COLORS[b.type_reservation]);
+                        const color = getSalleColorForType(b.type_reservation);
                         const textColor = getSalleContrastColor(color);
                         const isOption = b.statut === "Option / En attente";
                         const isCancelled = b.statut === "Annulée";
@@ -2916,7 +2919,7 @@ function renderSalleReservations() {
             const canWrite = hasWritePermission("salle");
             let rowsHtml = "";
             filteredBookings.forEach(r => {
-                const color = sanitizeSalleColor(r.couleur || SALLE_TYPE_DEFAULT_COLORS[r.type_reservation]);
+                const color = getSalleColorForType(r.type_reservation);
                 const dStart = r.date_debut;
                 const dEnd = r.date_fin || r.date_debut;
                 const [sy, sm, sd] = dStart.split("-").map(Number);
@@ -2988,22 +2991,17 @@ function renderSalleReservations() {
     safeCreateIcons();
 }
 
-function selectSalleColor(hex, isManual = true) {
-    const clean = sanitizeSalleColor(hex);
-    if (isManual) salleColorManuallyPicked = true;
+function updateSalleTypeColorPreview(typeReservation) {
+    const color = getSalleColorForType(typeReservation);
     const colorInput = document.getElementById("salle-couleur");
-    if (colorInput) colorInput.value = clean;
-    document.querySelectorAll("#salle-color-swatches .salle-swatch").forEach(btn => {
-        const btnColor = (btn.getAttribute("data-color") || "").toLowerCase();
-        btn.classList.toggle("active", btnColor === clean.toLowerCase());
-    });
+    if (colorInput) colorInput.value = color;
+    const dot = document.getElementById("salle-type-color-dot");
+    if (dot) dot.style.backgroundColor = color;
 }
 
 function onSalleTypeChange() {
-    if (salleColorManuallyPicked) return;
     const typeVal = document.getElementById("salle-type")?.value || "Particulier";
-    const defaultColor = SALLE_TYPE_DEFAULT_COLORS[typeVal] || "#0284c7";
-    selectSalleColor(defaultColor, false);
+    updateSalleTypeColorPreview(typeVal);
 }
 
 function syncSalleEndDateMin() {
@@ -3038,8 +3036,7 @@ function openSalleModalForDate(dateStr = null) {
     const deleteBtn = document.getElementById("btn-delete-salle");
     if (deleteBtn) deleteBtn.style.display = "none";
 
-    salleColorManuallyPicked = false;
-    selectSalleColor(SALLE_TYPE_DEFAULT_COLORS["Particulier"], false);
+    updateSalleTypeColorPreview("Particulier");
 
     openModal("modal-salle");
     safeCreateIcons();
@@ -3066,8 +3063,7 @@ function editSalleReservation(id) {
     document.getElementById("salle-caution").value = r.caution ? Number(r.caution) : "";
     document.getElementById("salle-commentaire").value = r.commentaire || "";
 
-    salleColorManuallyPicked = true;
-    selectSalleColor(r.couleur || SALLE_TYPE_DEFAULT_COLORS[r.type_reservation] || "#0284c7", true);
+    updateSalleTypeColorPreview(r.type_reservation || "Particulier");
 
     const deleteBtn = document.getElementById("btn-delete-salle");
     if (deleteBtn) {
@@ -3114,7 +3110,7 @@ async function saveSalleReservation(e) {
         email: document.getElementById("salle-email").value.trim(),
         type_reservation: document.getElementById("salle-type").value || "Particulier",
         statut: document.getElementById("salle-statut").value || "Confirmée",
-        couleur: sanitizeSalleColor(document.getElementById("salle-couleur").value),
+        couleur: getSalleColorForType(document.getElementById("salle-type").value || "Particulier"),
         tarif: Number(document.getElementById("salle-tarif").value) || 0,
         caution: Number(document.getElementById("salle-caution").value) || 0,
         commentaire: document.getElementById("salle-commentaire").value.trim(),
@@ -8036,7 +8032,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.28";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.29";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8055,8 +8051,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.28" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.28" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.29" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.29" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -10156,7 +10152,7 @@ function exportFullDatabaseToExcel() {
             r.email || "",
             r.type_reservation || "",
             r.statut || "Confirmée",
-            r.couleur || "",
+            getSalleColorForType(r.type_reservation),
             Number(r.tarif) || 0,
             Number(r.caution) || 0,
             r.commentaire || "",

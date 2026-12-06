@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.28`** (datée du *6 décembre 2026*).
+- **Version actuelle** : **`v8.29`** (datée du *6 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -265,7 +265,7 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
 ### L. Planning Annuel & Réservations de la Salle des Fêtes (v8.28)
 - **Onglet dédié `tab-salle` (Salle des Fêtes)** :
   - **Calendrier Annuel sur 12 colonnes mensuelles** (Janvier à Décembre × 31 jours) mettant en évidence les week-ends, la date du jour et les jours non valides.
-  - **Codes Couleur Personnalisables** : Palette de 8 couleurs associées par défaut aux types (`Particulier`, `Association / Foyer`, `Commune / Mairie`, `Mariage / Fête`, `Réunion`, `Autre`) + sélecteur couleur personnalisé (`<input type="color">`) pour distinguer visuellement chaque réservation.
+  - **Codes Couleur Verrouillés par Type (`v8.29`)** : La couleur de chaque réservation est strictement déterminée par son `type_reservation` (`Particulier`, `Association / Foyer`, `Commune / Mairie`, `Mariage / Fête`, `Réunion`, `Autre`) sans modification manuelle possible.
   - **Plages Multi-Jours & Statuts** : Support des réservations sur un ou plusieurs jours (`date_debut` → `date_fin`), horaires optionnels, statut (`Confirmée`, `Option / En attente`, `Annulée`), coordonnées locataire, tarif, caution et remarques.
   - **Persistance Supabase Double Mode** :
     - Mode principal : table PostgreSQL dédiée `public.salle_reservations` (`supabase_salle_reservations.sql`) avec RLS `authenticated` et abonnement Supabase Realtime.

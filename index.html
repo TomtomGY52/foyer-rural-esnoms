@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.28">
+    <link rel="stylesheet" href="index.css?v=8.29">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.28">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.28">
-    <link rel="manifest" href="manifest.json?v=8.28">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.28">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.29">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.29">
+    <link rel="manifest" href="manifest.json?v=8.29">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.29">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.28')
+                navigator.serviceWorker.register('sw.js?v=8.29')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.28"></script>
+    <script src="lucide.min.js?v=8.29"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.28" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.29" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.28" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.29" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.28" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.29" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -443,13 +443,13 @@
 
                     <!-- Legend -->
                     <div class="salle-legend" id="salle-legend">
-                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #0284c7;"></span> Particulier</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #0284c7;"></span> Particulier / Famille</span>
                         <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #4f46e5;"></span> Association / Foyer</span>
                         <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #059669;"></span> Commune / Mairie</span>
                         <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #d97706;"></span> Mariage / Grande Fête</span>
                         <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #9333ea;"></span> Réunion / AG</span>
-                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #e11d48;"></span> Manifestation</span>
-                        <span class="salle-legend-hint">💡 Cliquez sur un jour libre pour réserver ou sur une case colorée pour modifier.</span>
+                        <span class="salle-legend-item"><span class="salle-legend-dot" style="background: #475569;"></span> Autre</span>
+                        <span class="salle-legend-hint">💡 La couleur est définie automatiquement par le type de réservation.</span>
                     </div>
 
                     <!-- 12-Month Annual Table -->
@@ -1210,13 +1210,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.28
+                            v8.29
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 6 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                🏛️ <strong>Planning Annuel de la Salle des Fêtes (v8.28)</strong> : Ajout d'un module complet de gestion des réservations de la Salle des Fêtes avec calendrier annuel à 12 colonnes mensuelles, codes couleur personnalisables par réservation/type, gestion des plages multi-jours, suivi des statuts (Confirmée, Option, Annulée), tarifs/cautions, indicateurs annuels, export Excel et synchronisation temps réel Supabase (table dédiée <code>salle_reservations</code> + mode de compatibilité automatique).
+                                🎨 <strong>Verrouillage Couleur par Type de Réservation — Salle des Fêtes (v8.29)</strong> : Suppression du sélecteur de couleur manuel dans le planning de la Salle des Fêtes. La couleur affichée dans le calendrier annuel et la liste est désormais déterminée exclusivement par le <em>Type de réservation</em> sélectionné (Particulier, Association / Foyer, Commune / Mairie, Mariage / Grande Fête, Réunion / AG, Autre), en cohérence avec la légende.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -2789,6 +2789,11 @@
                             <option value="Réunion">Réunion / AG</option>
                             <option value="Autre">Autre</option>
                         </select>
+                        <input type="hidden" id="salle-couleur" value="#0284c7">
+                        <div class="salle-type-color-info">
+                            <span class="salle-type-color-dot" id="salle-type-color-dot" style="background: #0284c7;"></span>
+                            <span id="salle-type-color-label">Couleur automatique associée au type</span>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="salle-statut">Statut</label>
@@ -2797,26 +2802,6 @@
                             <option value="Option / En attente">Option / En attente</option>
                             <option value="Annulée">Annulée</option>
                         </select>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label>Couleur dans le calendrier annuel</label>
-                    <div class="salle-color-picker-row">
-                        <div class="salle-color-swatches" id="salle-color-swatches">
-                            <button type="button" class="salle-swatch" data-color="#0284c7" style="background: #0284c7;" title="Bleu (Particulier)" onclick="selectSalleColor('#0284c7', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#4f46e5" style="background: #4f46e5;" title="Indigo (Association)" onclick="selectSalleColor('#4f46e5', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#059669" style="background: #059669;" title="Émeraude (Commune)" onclick="selectSalleColor('#059669', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#d97706" style="background: #d97706;" title="Ambre (Mariage / Fête)" onclick="selectSalleColor('#d97706', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#e11d48" style="background: #e11d48;" title="Rose / Rouge (Manifestation)" onclick="selectSalleColor('#e11d48', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#9333ea" style="background: #9333ea;" title="Violet (Réunion)" onclick="selectSalleColor('#9333ea', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#0d9488" style="background: #0d9488;" title="Turquoise" onclick="selectSalleColor('#0d9488', true)"></button>
-                            <button type="button" class="salle-swatch" data-color="#475569" style="background: #475569;" title="Ardoise" onclick="selectSalleColor('#475569', true)"></button>
-                        </div>
-                        <label class="salle-custom-color-label" title="Choisir une couleur personnalisée">
-                            <span>Autre :</span>
-                            <input type="color" id="salle-couleur" value="#0284c7" onchange="selectSalleColor(this.value, true)">
-                        </label>
                     </div>
                 </div>
 
@@ -2892,6 +2877,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.28"></script>
+    <script src="app.js?v=8.29"></script>
 </body>
 </html>
