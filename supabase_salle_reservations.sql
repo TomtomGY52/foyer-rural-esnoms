@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.salle_reservations (
     heure_debut text,
     heure_fin text,
     tarif numeric DEFAULT 0,
+    chauffage numeric DEFAULT 0,
     caution numeric DEFAULT 0,
     commentaire text,
     transaction_id text,
@@ -34,6 +35,7 @@ ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS paye boolean DEFA
 ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS num_cheque text;
 ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS cheque_encaisse boolean DEFAULT false;
 ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS moyen_payement_info text;
+ALTER TABLE public.salle_reservations ADD COLUMN IF NOT EXISTS chauffage numeric DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_salle_reservations_dates
     ON public.salle_reservations (date_debut, date_fin);

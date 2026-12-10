@@ -1,13 +1,13 @@
-const CACHE_NAME = 'foyer-rural-cache-v8.37';
+const CACHE_NAME = 'foyer-rural-cache-v8.38';
 const ASSETS = [
   '/',
-  '/index.html?v=8.37',
-  '/index.css?v=8.37',
-  '/app.js?v=8.37',
-  '/lucide.min.js?v=8.37',
-  '/logo-sm.png?v=8.37',
-  '/logo-192.png?v=8.37',
-  '/logo.png?v=8.37'
+  '/index.html?v=8.38',
+  '/index.css?v=8.38',
+  '/app.js?v=8.38',
+  '/lucide.min.js?v=8.38',
+  '/logo-sm.png?v=8.38',
+  '/logo-192.png?v=8.38',
+  '/logo.png?v=8.38'
 ];
 
 // Install Event
@@ -52,7 +52,7 @@ self.addEventListener('fetch', e => {
           return response;
         })
         .catch(() => {
-          return caches.match(e.request).then(cached => cached || caches.match('/index.html?v=8.37'));
+          return caches.match(e.request).then(cached => cached || caches.match('/index.html?v=8.38'));
         })
     );
     return;
