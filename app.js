@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.33";
+const APP_VERSION = "8.34";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -856,7 +856,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.33";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.34";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -8617,7 +8617,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.33";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.34";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8636,8 +8636,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.33" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.33" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.34" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.34" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -8722,7 +8722,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.33";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.34";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");

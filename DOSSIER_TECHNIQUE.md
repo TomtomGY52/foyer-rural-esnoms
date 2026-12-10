@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.33`** (datée du *10 décembre 2026*).
+- **Version actuelle** : **`v8.34`** (datée du *10 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -274,7 +274,7 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
     - Mode compatibilité automatique : si `public.salle_reservations` n'existe pas encore dans Supabase (`PGRST205`), bascule transparente sur le document `settings` (`id = 'salle_reservations'`) avec migration automatique dès la création de la table SQL.
   - **Export Excel & Droits d'Accès** : Onglet `"Salle des Fêtes"` ajouté à l'export `.xlsx` et gestion des permissions par profil (`lecture/ecriture`, `lecture seule`, `masqué`).
 
-### M. Activation / Masquage des Onglets du Menu Latéral (v8.32)
+### M. Activation / Masquage des Onglets du Menu Latéral (v8.34)
 - **Personnalisation du menu de gauche dans `Paramètres`** :
   - Section dédiée **« Affichage des Onglets du Menu »** (`#settings-menu-visibility-panel`) permettant à l'administrateur d'activer ou masquer individuellement chacun des 10 onglets fonctionnels (`dashboard`, `adherents`, `tennis`, `salle`, `comptabilite`, `bilan`, `manifestations`, `reserve`, `investissements`, `notes`), tandis que `Paramètres / Supabase` reste verrouillé actif pour éviter tout blocage.
   - **Persistance & Sync Cloud** : Stocké dans `localStorage` (`foyer_hidden_tabs`) et synchronisé en temps réel sur Supabase dans `settings/app` (`foyer_hidden_tabs`), avec application immédiate sur la barre latérale, les profils utilisateurs restreints, les cartes KPI liées et alertes du Tableau de bord.
