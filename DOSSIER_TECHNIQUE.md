@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.36`** (datée du *10 décembre 2026*).
+- **Version actuelle** : **`v8.37`** (datée du *10 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -286,10 +286,10 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - Ajout d'un sélecteur `#salle-tarif-preset` permettant de choisir un tarif prédéfini lors de l'enregistrement ou de l'édition d'une réservation, pré-remplissant automatiquement `#salle-tarif` et `#salle-caution` et déclenchant la synchronisation comptable (`onSalleTarifOrPayChange()`).
 - **Persistance & Sync Cloud** : Stocké dans `localStorage` (`foyer_salle_tarifs`) et synchronisé en temps réel sur Supabase dans `settings/app` (`foyer_salle_tarifs`).
 
-### O. Suivi des Quotas Supabase Plan Gratuit (v8.36)
+### O. Suivi des Quotas Supabase Plan Gratuit (v8.36 / v8.37)
 - **Panneau dédié dans `Paramètres`** (`#settings-supabase-quotas-panel`) :
-  - Jauges visuelles avec seuils d'alerte automatiques (**70% attention**, **85% critique**) pour la **Base de données (`/ 500 Mo`)**, le **Stockage fichiers (`/ 1 Go`)** et les **Utilisateurs actifs du mois (`/ 50 000`)**, accompagnées d'un détail pliable de l'espace par table et d'un rappel des quotas mensuels automatiques (*Egress 5 Go*, *Log Ingestion 1 Go*, *Log Query 100 Go*) avec lien direct vers *Supabase Billing Usage*.
-  - **Mesure exacte via RPC SQL (`supabase_quota_metrics.sql`)** : Fonction `public.get_supabase_quota_usage()` (`SECURITY DEFINER`, authentification obligatoire) interrogeant `pg_database_size(current_database())`, `pg_total_relation_size`, `storage.objects` et `auth.users`. Avant l'exécution du script SQL, un mode estimation automatique (JSON + listing Storage `foyer-rural`) assure un affichage immédiat avec modale `#modal-quota-sql` pour copier le SQL en 1 clic.
+  - Jauges visuelles **100% exactes** (sans aucune estimation locale depuis `v8.37`) avec seuils d'alerte automatiques (**70% attention**, **85% critique**) pour la **Base de données (`/ 500 Mo`)**, le **Stockage fichiers (`/ 1 Go`)** et les **Utilisateurs actifs du mois (`/ 50 000`)**, accompagnées d'un détail pliable de l'espace par table et d'un rappel des quotas mensuels automatiques (*Egress 5 Go*, *Log Ingestion 1 Go*, *Log Query 100 Go*) avec lien direct vers *Supabase Billing Usage*.
+  - **Mesure exacte via RPC SQL (`supabase_quota_metrics.sql`)** : Fonction `public.get_supabase_quota_usage()` (`SECURITY DEFINER`, authentification obligatoire, + `NOTIFY pgrst, 'reload schema'`) interrogeant `pg_database_size(current_database())`, `pg_total_relation_size`, `storage.objects` et `auth.users`. Tant que la fonction SQL n'est pas installée, un bandeau guidé en 3 étapes (copie SQL, lien direct vers le SQL Editor du projet, vérification) s'affiche à la place de toute estimation.
   - **Alerte proactive sur le Tableau de bord** : Si la base ou le stockage dépasse 75%, une alerte s'affiche automatiquement dans *Alertes & Actions Requises*.
 
 ---

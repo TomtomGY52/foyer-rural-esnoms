@@ -93,3 +93,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_supabase_quota_usage() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_supabase_quota_usage() TO authenticated;
+
+-- Recharger immédiatement le cache API PostgREST de Supabase
+NOTIFY pgrst, 'reload schema';
