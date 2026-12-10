@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.31";
+const APP_VERSION = "8.33";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -181,7 +181,8 @@ let STATE = {
     currentUserProfile: null,
     masterAdminEmail: null,
     profilesLoaded: false,
-    masterAdminEmailLoaded: false
+    masterAdminEmailLoaded: false,
+    hiddenTabs: null
 };
 
 // Mode indicators
@@ -328,6 +329,7 @@ function initApp() {
     setupSubNavigation();
     initLogo();
     initSalleTypes();
+    initMenuTabsVisibility();
     
     // Apply saved sidebar collapse preference on desktop
     if (window.innerWidth > 768) {
@@ -848,8 +850,13 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_salle_types", JSON.stringify(normalizedTypes));
                 populateSalleTypeDropdowns();
             }
+            if (Array.isArray(data.foyer_hidden_tabs)) {
+                const normalizedHidden = normalizeHiddenTabsList(data.foyer_hidden_tabs);
+                STATE.hiddenTabs = normalizedHidden;
+                localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
+            }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.31";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.33";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -1026,6 +1033,11 @@ function connectFirebase() {
                         const data = doc.data();
                         if (data.master_admin_email !== undefined) {
                             STATE.masterAdminEmail = data.master_admin_email;
+                        }
+                        if (Array.isArray(data.foyer_hidden_tabs)) {
+                            const normalizedHidden = normalizeHiddenTabsList(data.foyer_hidden_tabs);
+                            STATE.hiddenTabs = normalizedHidden;
+                            localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
                         }
                         STATE.masterAdminEmailLoaded = true;
                         refreshAllViews();
@@ -1409,9 +1421,10 @@ function refreshAllViews() {
     updateSortIndicators('investissements');
     updateSortIndicators('adherents');
     
-    // Refresh Settings Categories & Salle Types editors
+    // Refresh Settings Categories, Salle Types & Menu Visibility editors
     renderSettingsCategoriesList();
     renderSettingsSalleTypesList();
+    renderSettingsMenuTabsList();
 
     // Render Fête Rurale Panel
     renderFeteRurale();
@@ -1470,6 +1483,11 @@ function setupNavigation() {
         item.addEventListener("click", (e) => {
             e.preventDefault();
             const tabId = item.getAttribute("data-tab");
+            
+            // Check global menu visibility setting (Settings tab is always accessible to admin)
+            if (tabId !== "settings" && isTabGloballyHidden(tabId)) {
+                return;
+            }
             
             // Check permissions
             if (STATE.currentUserProfile && STATE.currentUserProfile.permissions) {
@@ -1761,7 +1779,7 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
     let alertsHtml = '';
 
     // Stock alert
-    if (lowStocks > 0) {
+    if (lowStocks > 0 && !isTabGloballyHidden("reserve")) {
         alertsHtml += `
             <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -1778,7 +1796,7 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
 
     // Overdue cotisations alerts
     const unpaidMembers = STATE.adherents.filter(a => !a.cotisation_a_jour);
-    if (unpaidMembers.length > 0) {
+    if (unpaidMembers.length > 0 && !isTabGloballyHidden("adherents")) {
         alertsHtml += `
             <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -1795,7 +1813,7 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
 
     // Unpaid transactions alerts in active period
     const unpaidTransactionsCount = STATE.transactions.filter(t => !t.paye && isDateInPeriod(t.date_transaction, STATE.currentPeriod)).length;
-    if (unpaidTransactionsCount > 0) {
+    if (unpaidTransactionsCount > 0 && !isTabGloballyHidden("comptabilite")) {
         alertsHtml += `
             <div style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -8599,7 +8617,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.31";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.33";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8618,8 +8636,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.31" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.31" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.33" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.33" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -8704,7 +8722,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=2.2";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.33";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
@@ -8756,6 +8774,188 @@ function saveCotisationAmountSetting(val) {
         db.collection("settings").doc("app").set({ foyer_cotisation_amount: amount }, { merge: true })
             .catch(err => console.error("Failed to sync cotisation amount:", err));
     }
+}
+
+// --- MENU TABS VISIBILITY HELPERS (SIDEBAR CUSTOMIZATION) ---
+const CONFIGURABLE_MENU_TABS = [
+    { id: "dashboard", label: "Tableau de bord", icon: "layout-dashboard", description: "Vue d'ensemble, graphiques et alertes" },
+    { id: "adherents", label: "Adhérents", icon: "users", description: "Gestion des membres et cotisations" },
+    { id: "tennis", label: "Réservation Tennis", icon: "calendar", description: "Planning hebdomadaire du court de tennis" },
+    { id: "salle", label: "Salle des Fêtes", icon: "building-2", description: "Planning annuel des réservations de salle" },
+    { id: "comptabilite", label: "Comptabilité", icon: "dollar-sign", description: "Recettes, dépenses et suivi bancaire" },
+    { id: "bilan", label: "Bilan Financier", icon: "bar-chart-3", description: "Synthèse annuelle par catégorie" },
+    { id: "manifestations", label: "Manifestations", icon: "sparkles", description: "Événements et Fête Rurale" },
+    { id: "reserve", label: "Boissons & Réserve", icon: "beer", description: "Suivi des stocks et alertes boissons" },
+    { id: "investissements", label: "Investissements", icon: "trending-up", description: "Achats de matériel et équipements" },
+    { id: "notes", label: "Réunions & Notes", icon: "file-text", description: "Comptes-rendus et notes internes" }
+];
+
+function normalizeHiddenTabsList(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const allowedIds = new Set(CONFIGURABLE_MENU_TABS.map(t => t.id));
+    const seen = new Set();
+    const cleaned = [];
+    rawList.forEach(item => {
+        const id = String(item || "").trim();
+        if (id && id !== "settings" && allowedIds.has(id) && !seen.has(id)) {
+            seen.add(id);
+            cleaned.push(id);
+        }
+    });
+    return cleaned;
+}
+
+function getHiddenTabsList() {
+    if (Array.isArray(STATE.hiddenTabs)) {
+        return STATE.hiddenTabs;
+    }
+    try {
+        const stored = localStorage.getItem("foyer_hidden_tabs");
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            STATE.hiddenTabs = normalizeHiddenTabsList(parsed);
+            return STATE.hiddenTabs;
+        }
+    } catch (e) {
+        console.warn("Erreur lecture foyer_hidden_tabs:", e);
+    }
+    STATE.hiddenTabs = [];
+    return STATE.hiddenTabs;
+}
+
+function isTabGloballyHidden(tabId) {
+    if (!tabId || tabId === "settings") return false;
+    return getHiddenTabsList().includes(tabId);
+}
+
+function initMenuTabsVisibility() {
+    getHiddenTabsList();
+    renderSettingsMenuTabsList();
+    applyPermissionsToUI();
+}
+
+async function persistHiddenTabs(hiddenList) {
+    const normalized = normalizeHiddenTabsList(hiddenList);
+    STATE.hiddenTabs = normalized;
+    localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalized));
+
+    renderSettingsMenuTabsList();
+    applyPermissionsToUI();
+    renderDashboard();
+
+    if (isCloudDb()) {
+        try {
+            await db.collection("settings").doc("app").set({ foyer_hidden_tabs: normalized }, { merge: true });
+        } catch (err) {
+            console.error("Erreur synchronisation visibilité des onglets:", err);
+        }
+    }
+}
+
+async function toggleMenuTabVisibility(tabId, isVisible) {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        renderSettingsMenuTabsList();
+        return;
+    }
+    if (!tabId || tabId === "settings") return;
+
+    const currentHidden = new Set(getHiddenTabsList());
+    if (isVisible) {
+        currentHidden.delete(tabId);
+    } else {
+        currentHidden.add(tabId);
+    }
+    await persistHiddenTabs(Array.from(currentHidden));
+}
+
+async function resetMenuTabsVisibility() {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    await persistHiddenTabs([]);
+}
+
+function renderSettingsMenuTabsList() {
+    const grid = document.getElementById("settings-menu-tabs-grid");
+    if (!grid) return;
+
+    const hiddenSet = new Set(getHiddenTabsList());
+    const totalCount = CONFIGURABLE_MENU_TABS.length;
+    const activeCount = totalCount - hiddenSet.size;
+
+    const counterEl = document.getElementById("settings-menu-tabs-counter");
+    if (counterEl) {
+        counterEl.textContent = `${activeCount} / ${totalCount} onglet${activeCount > 1 ? "s" : ""} actif${activeCount > 1 ? "s" : ""}`;
+    }
+
+    const resetBtn = document.getElementById("btn-reset-menu-tabs");
+    if (resetBtn) {
+        resetBtn.disabled = hiddenSet.size === 0;
+        resetBtn.style.opacity = hiddenSet.size === 0 ? "0.55" : "1";
+    }
+
+    let html = "";
+    CONFIGURABLE_MENU_TABS.forEach(tab => {
+        const isVisible = !hiddenSet.has(tab.id);
+        const inputId = `toggle-menu-tab-${tab.id}`;
+        html += `
+            <label class="menu-tab-toggle-card ${isVisible ? "" : "is-hidden"}" for="${inputId}">
+                <div class="menu-tab-toggle-info">
+                    <span class="menu-tab-toggle-icon" aria-hidden="true">
+                        <i data-lucide="${tab.icon}"></i>
+                    </span>
+                    <div class="menu-tab-toggle-text">
+                        <div class="menu-tab-toggle-title">${tab.label}</div>
+                        <div class="menu-tab-toggle-desc">${tab.description}</div>
+                    </div>
+                </div>
+                <div class="menu-tab-toggle-control">
+                    <span class="menu-tab-status-pill ${isVisible ? "is-visible" : "is-masked"}">${isVisible ? "Affiché" : "Masqué"}</span>
+                    <span class="menu-tab-switch">
+                        <input type="checkbox" role="switch" id="${inputId}" ${isVisible ? "checked" : ""} aria-label="Afficher l'onglet ${tab.label} dans le menu" onchange="toggleMenuTabVisibility('${tab.id}', this.checked)">
+                        <span class="menu-tab-switch-slider"></span>
+                    </span>
+                </div>
+            </label>
+        `;
+    });
+
+    // Always-visible Settings card (locked to prevent accidental lockout)
+    html += `
+        <div class="menu-tab-toggle-card is-locked" title="L'onglet Paramètres reste toujours actif afin de pouvoir réactiver vos onglets à tout moment">
+            <div class="menu-tab-toggle-info">
+                <span class="menu-tab-toggle-icon" aria-hidden="true">
+                    <i data-lucide="settings"></i>
+                </span>
+                <div class="menu-tab-toggle-text">
+                    <div class="menu-tab-toggle-title">Paramètres / Supabase</div>
+                    <div class="menu-tab-toggle-desc">Toujours visible pour l'administrateur</div>
+                </div>
+            </div>
+            <div class="menu-tab-toggle-control">
+                <span class="menu-tab-status-pill is-locked">Requis</span>
+                <span class="menu-tab-switch">
+                    <input type="checkbox" role="switch" checked disabled aria-label="Paramètres toujours actif">
+                    <span class="menu-tab-switch-slider"></span>
+                </span>
+            </div>
+        </div>
+    `;
+
+    grid.innerHTML = html;
+    safeCreateIcons();
+}
+
+function applyDashboardLinkedCardsVisibility(profile) {
+    const cards = document.querySelectorAll("#tab-dashboard .metric-card[data-linked-tab]");
+    cards.forEach(card => {
+        const linkedTab = card.getAttribute("data-linked-tab");
+        const hiddenGlobally = isTabGloballyHidden(linkedTab);
+        const hiddenByProfile = !!(profile && isCloudDb() && getPermForTab(profile, linkedTab) === "masqué");
+        card.style.display = (hiddenGlobally || hiddenByProfile) ? "none" : "";
+    });
 }
 
 function hasWritePermission(tabId) {
@@ -8822,11 +9022,12 @@ function applyPermissionsToUI() {
         if (loginBtn && isCloudDb()) loginBtn.style.display = "flex";
     }
     
-    // Master admin or local mode: restore everything
+    // Master admin or local mode: restore everything except globally hidden menu tabs
     if (!profile || !isCloudDb()) {
         tabs.forEach(tabId => {
+            const hiddenGlobally = isTabGloballyHidden(tabId);
             const link = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
-            if (link) link.parentElement.style.display = "";
+            if (link) link.parentElement.style.display = hiddenGlobally ? "none" : "";
             
             const tabPane = document.getElementById(`tab-${tabId}`);
             if (tabPane) {
@@ -8850,6 +9051,23 @@ function applyPermissionsToUI() {
         adminOnlyPanels.forEach(panel => {
             panel.style.display = "";
         });
+
+        applyDashboardLinkedCardsVisibility(null);
+
+        // Redirect if active tab is globally hidden (e.g., on startup or live sync)
+        const activeTabPane = document.querySelector(".tab-pane.active");
+        if (activeTabPane) {
+            const activeTabId = activeTabPane.id.replace("tab-", "");
+            if (activeTabId !== "settings" && isTabGloballyHidden(activeTabId)) {
+                const firstVisibleLink = Array.from(document.querySelectorAll(".nav-item")).find(link => {
+                    const tId = link.getAttribute("data-tab");
+                    return tId === "settings" || !isTabGloballyHidden(tId);
+                });
+                if (firstVisibleLink) {
+                    firstVisibleLink.click();
+                }
+            }
+        }
         return;
     }
     
@@ -8860,11 +9078,12 @@ function applyPermissionsToUI() {
     // Restricted profile: hide/show tabs and buttons
     tabs.forEach(tabId => {
         const perm = getPermForTab(profile, tabId);
+        const hiddenGlobally = isTabGloballyHidden(tabId);
         
         // Hide/show sidebar links
         const link = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
         if (link) {
-            if (perm === "masqué") {
+            if (perm === "masqué" || hiddenGlobally) {
                 link.parentElement.style.display = "none";
             } else {
                 link.parentElement.style.display = "";
@@ -8936,15 +9155,18 @@ function applyPermissionsToUI() {
         }
     });
     
+    applyDashboardLinkedCardsVisibility(profile);
+
     // Redirect active masked tab to first visible tab
     const activeTabPane = document.querySelector(".tab-pane.active");
     if (activeTabPane) {
         const activeTabId = activeTabPane.id.replace("tab-", "");
         const perm = getPermForTab(profile, activeTabId);
-        if (perm === "masqué" || activeTabId === "settings") {
+        if (perm === "masqué" || activeTabId === "settings" || isTabGloballyHidden(activeTabId)) {
             const firstVisibleLink = Array.from(document.querySelectorAll(".nav-item")).find(link => {
                 const tId = link.getAttribute("data-tab");
                 if (tId === "settings") return false;
+                if (isTabGloballyHidden(tId)) return false;
                 const p = getPermForTab(profile, tId);
                 return p !== "masqué";
             });

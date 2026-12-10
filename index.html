@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.31">
+    <link rel="stylesheet" href="index.css?v=8.33">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.31">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.31">
-    <link rel="manifest" href="manifest.json?v=8.31">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.31">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.33">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.33">
+    <link rel="manifest" href="manifest.json?v=8.33">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.33">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.31')
+                navigator.serviceWorker.register('sw.js?v=8.33')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.31"></script>
+    <script src="lucide.min.js?v=8.33"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.31" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.33" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.31" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.33" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.31" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.33" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -179,28 +179,28 @@
                 
                 <!-- Metrics Grid -->
                 <div class="dashboard-metrics">
-                    <div class="glass-panel metric-card primary">
+                    <div class="glass-panel metric-card primary" data-linked-tab="comptabilite">
                         <div class="metric-info">
                             <h3>Trésorerie Actuelle</h3>
                             <div class="metric-value" id="dash-cash">0.00 €</div>
                         </div>
                         <div class="metric-icon"><i data-lucide="wallet"></i></div>
                     </div>
-                    <div class="glass-panel metric-card success">
+                    <div class="glass-panel metric-card success" data-linked-tab="adherents">
                         <div class="metric-info">
                             <h3>Adhérents Cotisants</h3>
                             <div class="metric-value" id="dash-members">0</div>
                         </div>
                         <div class="metric-icon"><i data-lucide="users"></i></div>
                     </div>
-                    <div class="glass-panel metric-card warning">
+                    <div class="glass-panel metric-card warning" data-linked-tab="reserve">
                         <div class="metric-info">
                             <h3>Alertes Stock Boissons</h3>
                             <div class="metric-value" id="dash-stock-alerts">0</div>
                         </div>
                         <div class="metric-icon"><i data-lucide="alert-triangle"></i></div>
                     </div>
-                    <div class="glass-panel metric-card danger">
+                    <div class="glass-panel metric-card danger" data-linked-tab="tennis">
                         <div class="metric-info">
                             <h3>Réservations Tennis (7j)</h3>
                             <div class="metric-value" id="dash-tennis">0</div>
@@ -422,23 +422,6 @@
                                 Aujourd'hui
                             </button>
                         </div>
-
-                        <div class="salle-filters">
-                            <input type="text" id="search-salle" placeholder="Rechercher événement, locataire..." oninput="renderSalleReservations()">
-                            <select id="filter-salle-type" onchange="renderSalleReservations()">
-                                <option value="">Tous les types</option>
-                                <option value="Particulier">Particulier / Famille</option>
-                                <option value="Association / Foyer">Association / Foyer</option>
-                                <option value="Commune / Mairie">Commune / Mairie</option>
-                                <option value="Mariage / Fête">Mariage / Grande Fête</option>
-                                <option value="Réunion">Réunion / AG</option>
-                                <option value="Autre">Autre</option>
-                            </select>
-                            <label class="salle-toggle-cancelled">
-                                <input type="checkbox" id="salle-hide-cancelled" checked onchange="renderSalleReservations()">
-                                <span>Masquer annulées</span>
-                            </label>
-                        </div>
                     </div>
 
                     <!-- 12-Month Annual Table -->
@@ -446,6 +429,24 @@
                         <div id="salle-annual-calendar">
                             <!-- Dynamically generated 12-month annual grid -->
                         </div>
+                    </div>
+
+                    <!-- Filters moved below the calendar grid -->
+                    <div class="salle-filters">
+                        <input type="text" id="search-salle" placeholder="Rechercher événement, locataire..." oninput="renderSalleReservations()">
+                        <select id="filter-salle-type" onchange="renderSalleReservations()">
+                            <option value="">Tous les types</option>
+                            <option value="Particulier">Particulier / Famille</option>
+                            <option value="Association / Foyer">Association / Foyer</option>
+                            <option value="Commune / Mairie">Commune / Mairie</option>
+                            <option value="Mariage / Fête">Mariage / Grande Fête</option>
+                            <option value="Réunion">Réunion / AG</option>
+                            <option value="Autre">Autre</option>
+                        </select>
+                        <label class="salle-toggle-cancelled">
+                            <input type="checkbox" id="salle-hide-cancelled" checked onchange="renderSalleReservations()">
+                            <span>Masquer annulées</span>
+                        </label>
                     </div>
                 </div>
 
@@ -1199,13 +1200,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.31
+                            v8.33
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 10 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                📌 <strong>Planning Salle des Fêtes Figé & Types Configurables (v8.31)</strong> : En-têtes des mois et colonne des jours figés en défilement 2D (desktop & mobile), suppression du bandeau de légende des couleurs, et gestion directe des noms et couleurs des types de réservation dans <em>Paramètres</em> avec synchronisation Cloud en temps réel.
+                                📱 <strong>Ergonomie Mobile du Planning Salle des Fêtes (v8.33)</strong> : Déplacement des filtres (« Rechercher... », « Type » et « Masquer annulées ») sous le calendrier annuel afin de libérer la hauteur d'affichage en haut du planning sur mobile.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -1266,6 +1267,33 @@
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+
+                <!-- Menu Tabs Visibility Panel -->
+                <div class="glass-panel" id="settings-menu-visibility-panel" style="margin-top: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 18px;">
+                        <div style="display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 240px;">
+                            <div style="background: rgba(79, 70, 229, 0.12); color: var(--primary); padding: 12px; border-radius: 10px; display: inline-flex; flex-shrink: 0;">
+                                <i data-lucide="panel-left" style="width: 26px; height: 26px;"></i>
+                            </div>
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <h2 style="margin: 0; font-size: 1.2rem; color: var(--text-main);">Affichage des Onglets du Menu</h2>
+                                    <span id="settings-menu-tabs-counter" class="menu-tab-status-pill is-locked">10 / 10 onglets actifs</span>
+                                </div>
+                                <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.88rem; line-height: 1.5;">
+                                    Activez ou masquez les onglets affichés dans le menu de gauche selon l'usage du Foyer Rural (ex : masquer <em>Réservation Tennis</em>). Les données restent conservées et le réglage est synchronisé sur tous vos appareils.
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-reset-menu-tabs" class="btn btn-secondary btn-sm" onclick="resetMenuTabsVisibility()" title="Réafficher tous les onglets dans le menu de gauche">
+                            <i data-lucide="eye"></i> Tout afficher
+                        </button>
+                    </div>
+
+                    <div id="settings-menu-tabs-grid" class="menu-tabs-settings-grid">
+                        <!-- Dynamic menu tab toggles -->
                     </div>
                 </div>
 
@@ -2950,6 +2978,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.31"></script>
+    <script src="app.js?v=8.33"></script>
 </body>
 </html>
