@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.38">
+    <link rel="stylesheet" href="index.css?v=8.39">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.38">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.38">
-    <link rel="manifest" href="manifest.json?v=8.38">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.38">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.39">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.39">
+    <link rel="manifest" href="manifest.json?v=8.39">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.39">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.38')
+                navigator.serviceWorker.register('sw.js?v=8.39')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.38"></script>
+    <script src="lucide.min.js?v=8.39"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.38" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.39" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.38" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.39" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.38" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.39" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -400,14 +400,14 @@
                     </div>
                     <div class="glass-panel metric-card secondary">
                         <div class="metric-info">
-                            <h3>Recettes Salle (hors chauffage)</h3>
+                            <h3>Recettes Salle</h3>
                             <div class="metric-value" id="salle-kpi-revenue">0.00 €</div>
                         </div>
                         <div class="metric-icon"><i data-lucide="coins"></i></div>
                     </div>
                     <div class="glass-panel metric-card warning">
                         <div class="metric-info">
-                            <h3>Chauffage (Mairie)</h3>
+                            <h3>Chauffage Relevé</h3>
                             <div class="metric-value" id="salle-kpi-chauffage">0.00 €</div>
                         </div>
                         <div class="metric-icon"><i data-lucide="flame"></i></div>
@@ -621,14 +621,6 @@
                         </div>
                         <div class="metric-icon"><i data-lucide="handshake"></i></div>
                     </div>
-                    <div class="glass-panel metric-card warning">
-                        <div class="metric-info">
-                            <h3>Chauffage Salle (Mairie)</h3>
-                            <div class="metric-value" id="bilan-total-chauffage">0.00 €</div>
-                            <div id="bilan-chauffage-kpi-sub" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">Déduit des recettes salle</div>
-                        </div>
-                        <div class="metric-icon"><i data-lucide="flame"></i></div>
-                    </div>
                     <div class="glass-panel metric-card primary">
                         <div class="metric-info">
                             <h3>Bilan Net</h3>
@@ -682,37 +674,37 @@
                 <div class="glass-panel" style="margin-top: 24px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
                         <h2 style="margin-bottom: 0; display: flex; align-items: center; gap: 10px;">
-                            <i data-lucide="flame" style="color: #d97706;"></i> Chauffage Salle des Fêtes (Reversement Mairie)
+                            <i data-lucide="flame" style="color: #d97706;"></i> Suivi Chauffage Salle des Fêtes (Reversement Mairie)
                         </h2>
                         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                             <span id="bilan-chauffage-header-total" style="font-weight: 700; font-size: 1.25rem; color: #d97706;">0.00 €</span>
                             <button type="button" id="btn-bilan-cheque-chauffage-mairie" class="btn btn-secondary btn-sm" onclick="openChauffageMairieExpenseModal()" style="display: none; font-weight: 600;">
-                                <i data-lucide="banknote" style="width: 14px; height: 14px;"></i> Enregistrer chèque Mairie
+                                <i data-lucide="banknote" style="width: 14px; height: 14px;"></i> Enregistrer dépense « Chauffage Salle des Fêtes »
                             </button>
                         </div>
                     </div>
                     <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">
-                        Le chauffage relevé lors des locations est payé par les locataires avec la salle, puis déduit des recettes <strong>Location Salle</strong> car il est reversé à la Mairie en fin de saison.
+                        Le montant total (Location + Chauffage) est inclus dans les recettes <strong>Location Salle</strong>. Ce tableau récapitule le total du chauffage relevé pour faciliter l'enregistrement du chèque à la Mairie en fin de saison dans la catégorie de dépense <strong>Chauffage Salle des Fêtes</strong>.
                     </p>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px;">
-                        <div style="padding: 10px 12px; border-radius: 8px; background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border-color);">
-                            <div style="font-size: 0.75rem; color: var(--text-muted);">Brut encaissé Salle</div>
-                            <div id="bilan-chauffage-brut-salle" style="font-weight: 700; font-size: 1rem;">0.00 €</div>
+                        <div style="padding: 10px 12px; border-radius: 8px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25);">
+                            <div style="font-size: 0.75rem; color: var(--secondary);">Total Recettes Salle encaissé</div>
+                            <div id="bilan-chauffage-brut-salle" style="font-weight: 700; font-size: 1rem; color: var(--secondary);">0.00 €</div>
                         </div>
                         <div style="padding: 10px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);">
-                            <div style="font-size: 0.75rem; color: #d97706;">Total Chauffage déduit</div>
+                            <div style="font-size: 0.75rem; color: #d97706;">Total Chauffage relevé</div>
                             <div id="bilan-chauffage-encaisse" style="font-weight: 700; font-size: 1rem; color: #d97706;">0.00 €</div>
                         </div>
-                        <div style="padding: 10px 12px; border-radius: 8px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25);">
-                            <div style="font-size: 0.75rem; color: var(--secondary);">Recette Salle nette (hors chauf.)</div>
-                            <div id="bilan-chauffage-net-salle" style="font-weight: 700; font-size: 1rem; color: var(--secondary);">0.00 €</div>
+                        <div style="padding: 10px 12px; border-radius: 8px; background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border-color);">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Part Location (hors chauf.)</div>
+                            <div id="bilan-chauffage-net-salle" style="font-weight: 700; font-size: 1rem;">0.00 €</div>
                         </div>
                         <div style="padding: 10px 12px; border-radius: 8px; background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border-color);">
-                            <div style="font-size: 0.75rem; color: var(--text-muted);">Déjà reversé à la Mairie</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Dépenses « Chauffage Salle des Fêtes »</div>
                             <div id="bilan-chauffage-deja-reverse" style="font-weight: 700; font-size: 1rem;">0.00 €</div>
                         </div>
                         <div style="padding: 10px 12px; border-radius: 8px; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25);">
-                            <div style="font-size: 0.75rem; color: var(--primary);">Reste à reverser (Chèque)</div>
+                            <div style="font-size: 0.75rem; color: var(--primary);">Reste à reverser Mairie</div>
                             <div id="bilan-chauffage-reste-du" style="font-weight: 700; font-size: 1rem; color: var(--primary);">0.00 €</div>
                         </div>
                     </div>
@@ -1271,13 +1263,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.38
+                            v8.39
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 10 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                🔥 <strong>Chauffage Salle des Fêtes &amp; Reversement Mairie (v8.38)</strong> : Ajout du paramétrage du chauffage dans <em>Paramètres</em> (tarif unitaire relevé et/ou forfait) et du champ <em>Chauffage (€)</em> dans le formulaire de réservation (calculateur de relevé compteur optionnel + total locataire Location + Chauffage). Les recettes <em>Location Salle</em> (planning &amp; Bilan annuel) excluent automatiquement le chauffage, avec suivi du total à reverser à la Mairie en fin de saison et création en 1 clic du chèque de reversement.
+                                🔥 <strong>Recettes Salle au Total &amp; Catégorie « Chauffage Salle des Fêtes » (v8.39)</strong> : Simplification du suivi comptable : les recettes <em>Location Salle</em> enregistrent désormais le montant total encaissé (Location + Chauffage), et la nouvelle catégorie de dépense <em>Chauffage Salle des Fêtes</em> comptabilise normalement les chèques reversés à la Mairie dans la Comptabilité et le Bilan annuel (le suivi du reste à reverser reste affiché à titre indicatif dans le Bilan).
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -1909,10 +1901,10 @@
                         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
                             <div>
                                 <h3 style="margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; color: var(--text-main);">
-                                    <i data-lucide="flame" style="color: #d97706; width: 18px; height: 18px;"></i> Paramètre Chauffage (Salle des Fêtes — Reversement Mairie)
+                                    <i data-lucide="flame" style="color: #d97706; width: 18px; height: 18px;"></i> Paramètre Chauffage (Salle des Fêtes)
                                 </h3>
                                 <p style="color: var(--text-muted); margin: 6px 0 0 0; font-size: 0.85rem; line-height: 1.45;">
-                                    Configurez un tarif unitaire (ex. prix du kWh ou de l'unité relevée au compteur) et/ou un forfait par défaut. Lors d'une réservation, le chauffage s'ajoute au total dû par le locataire mais est déduit des recettes salle dans le Bilan annuel (reversement à la Mairie).
+                                    Configurez un tarif unitaire (ex. prix du kWh ou de l'unité relevée au compteur) et/ou un forfait par défaut. Lors d'une réservation, le chauffage s'ajoute au total dû par le locataire (recette totale <strong>Location Salle</strong>) et vous pourrez enregistrer le remboursement à la Mairie sous la catégorie de dépense <strong>Chauffage Salle des Fêtes</strong>.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-secondary btn-sm" onclick="resetSalleChauffageSetting()" title="Réinitialiser les paramètres chauffage">
@@ -3298,6 +3290,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.38"></script>
+    <script src="app.js?v=8.39"></script>
 </body>
 </html>

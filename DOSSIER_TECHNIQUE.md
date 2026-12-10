@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.38`** (datée du *10 décembre 2026*).
+- **Version actuelle** : **`v8.39`** (datée du *10 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -292,15 +292,16 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Mesure exacte via RPC SQL (`supabase_quota_metrics.sql`)** : Fonction `public.get_supabase_quota_usage()` (`SECURITY DEFINER`, authentification obligatoire, + `NOTIFY pgrst, 'reload schema'`) interrogeant `pg_database_size(current_database())`, `pg_total_relation_size`, `storage.objects` et `auth.users`. Tant que la fonction SQL n'est pas installée, un bandeau guidé en 3 étapes (copie SQL, lien direct vers le SQL Editor du projet, vérification) s'affiche à la place de toute estimation.
   - **Alerte proactive sur le Tableau de bord** : Si la base ou le stockage dépasse 75%, une alerte s'affiche automatiquement dans *Alertes & Actions Requises*.
 
-### P. Chauffage Salle des Fêtes & Déduction Mairie au Bilan (v8.38)
+### P. Chauffage Salle des Fêtes & Suivi Mairie au Bilan (v8.39)
 - **Paramètre Chauffage dans `Paramètres`** :
   - Configuration d'un tarif unitaire optionnel (€/kWh ou unité) et/ou d'un forfait chauffage par défaut (`foyer_salle_chauffage_config`, synchronisé dans `settings/app`).
 - **Saisie lors de la Réservation (`#modal-salle`)** :
   - Champ dédié `Chauffage (€)` (`#salle-chauffage`) avec calculateur optionnel depuis les index relevés (`#salle-chauffage-index-debut` / `#salle-chauffage-index-fin`) et récapitulatif en direct `Total = Location + Chauffage`.
-  - La recette liée en Comptabilité (`tx-salle-<id>`) porte le montant total payé par le locataire (`Location + Chauffage`) tout en détaillant les deux parts dans son libellé et en stockant `chauffage` dans `public.salle_reservations` (avec repli automatique vers `settings/app.foyer_salle_chauffage_by_id` si la colonne SQL n'est pas encore ajoutée).
+  - La recette liée en Comptabilité (`tx-salle-<id>`) sous la catégorie `Location Salle` enregistre le montant total payé par le locataire (`Location + Chauffage`) tout en détaillant les deux parts dans son libellé et en stockant `chauffage` dans `public.salle_reservations` (avec repli automatique vers `settings/app.foyer_salle_chauffage_by_id` si la colonne SQL n'est pas encore ajoutée).
 - **Planning & Bilan Annuel (`#tab-salle` & `#tab-bilan`)** :
-  - Le KPI `Recettes Salle (hors chauffage)` (`#salle-kpi-revenue`) et la catégorie `Location Salle` du Bilan annuel excluent automatiquement le total du chauffage.
-  - Le Bilan inclut un panneau dédié **Chauffage Salle des Fêtes (Reversement Mairie)** affichant le brut encaissé, le total chauffage déduit, la recette salle nette, les chèques déjà reversés sous `Reversement Chauffage Mairie` (`cat-chauffage-mairie`) et un bouton en 1 clic pour créer le chèque de régularisation de fin de saison sans double déduction du `Bilan Net`.
+  - Le KPI `Recettes Salle` (`#salle-kpi-revenue`) et la catégorie `Location Salle` du Bilan annuel affichent le montant total encaissé (`Location + Chauffage`), et le KPI `#salle-kpi-chauffage` (`Chauffage Relevé`) affiche la part chauffage cumulée.
+  - Ajout de la catégorie de dépense standard `Chauffage Salle des Fêtes` (`id: "cat-chauffage-salle"`, créée automatiquement dans `DEFAULT_CATEGORIES` et injectée une fois sur les bases existantes). Les chèques de reversement versés à la Mairie sont enregistrés normalement en dépense sous cette catégorie et comptent dans le total des dépenses et le `Bilan Net`.
+  - Le Bilan inclut un panneau récapitulatif **Suivi Chauffage Salle des Fêtes (Reversement Mairie)** affichant le total encaissé, le total chauffage relevé, la part location hors chauffage, les dépenses déjà enregistrées sous `Chauffage Salle des Fêtes`, le reste à reverser à la Mairie et un bouton en 1 clic pour pré-remplir le chèque de dépense.
 
 ---
 

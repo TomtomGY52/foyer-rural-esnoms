@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.38";
+const APP_VERSION = "8.39";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -274,6 +274,7 @@ const DEFAULT_CATEGORIES = [
     { id: "cat-8", libelle: "Investissement Amortissable", type: "Dépense" },
     { id: "cat-9", libelle: "Ajustement Inventaire", type: "Dépense" },
     { id: "cat-10", libelle: "Dépenses Diverses", type: "Dépense" },
+    { id: "cat-chauffage-salle", libelle: "Chauffage Salle des Fêtes", type: "Dépense" },
     
     // Manifestations
     { id: "cat-11", libelle: "Animation", type: "Manifestation" },
@@ -373,6 +374,9 @@ function connectLocal() {
                     patched = true;
                 }
             });
+            if (ensureDefaultChauffageSalleCategoryIfNeeded(STATE.categories, false)) {
+                patched = true;
+            }
         }
         
         // Ensure new arrays exist and patch missing manifestation_id
@@ -877,7 +881,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.38";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.39";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -914,6 +918,8 @@ function startSupabaseSync() {
                     DEFAULT_CATEGORIES.forEach(dc => {
                         db.collection("categories").doc(dc.id).set(dc).catch(() => {});
                     });
+                } else {
+                    ensureDefaultChauffageSalleCategoryIfNeeded(items, true);
                 }
             }
             STATE[col] = items;
@@ -3664,8 +3670,9 @@ function renderSalleReservations() {
 
     allYearActive.forEach(r => {
         if (r.statut === "Option / En attente") optionsCount++;
-        totalRevenue += Number(r.tarif) || 0;
-        totalChauffage += getReservationChauffageAmount(r);
+        const chaufVal = getReservationChauffageAmount(r);
+        totalRevenue += (Number(r.tarif) || 0) + chaufVal;
+        totalChauffage += chaufVal;
 
         const startClamp = r.date_debut < yearStart ? yearStart : r.date_debut;
         const rawEnd = r.date_fin || r.date_debut;
@@ -3945,7 +3952,7 @@ function onSalleTarifOrPayChange() {
             syncInfo.innerHTML = `<i data-lucide="alert-circle" style="width: 14px; height: 14px;"></i><span>Réservation annulée : aucune recette ne sera comptabilisée (la recette liée éventuelle sera supprimée).</span>`;
         } else if (chauffage > 0) {
             syncInfo.style.color = "var(--secondary)";
-            syncInfo.innerHTML = `<i data-lucide="receipt" style="width: 14px; height: 14px;"></i><span>Une recette de <strong>${totalFacture.toFixed(2)} €</strong> sera créée dans Comptabilité (Location ${tarif.toFixed(2)} € + Chauffage Mairie ${chauffage.toFixed(2)} €). Dans le Bilan, le chauffage (${chauffage.toFixed(2)} €) sera automatiquement déduit des recettes salle.</span>`;
+            syncInfo.innerHTML = `<i data-lucide="receipt" style="width: 14px; height: 14px;"></i><span>Une recette totale de <strong>${totalFacture.toFixed(2)} €</strong> sera créée dans Comptabilité (« Location Salle ») : Location ${tarif.toFixed(2)} € + Chauffage ${chauffage.toFixed(2)} €.</span>`;
         } else {
             syncInfo.style.color = "var(--secondary)";
             syncInfo.innerHTML = `<i data-lucide="receipt" style="width: 14px; height: 14px;"></i><span>Une recette sera automatiquement créée/mise à jour dans Comptabilité (« Location Salle »).</span>`;
@@ -3975,19 +3982,46 @@ async function ensureLocationSalleCategory() {
     return cat;
 }
 
-async function ensureChauffageMairieCategory() {
+function ensureDefaultChauffageSalleCategoryIfNeeded(catList, pushCloud = false) {
+    if (!Array.isArray(catList)) return false;
+    const exists = catList.some(c =>
+        c && (c.id === "cat-chauffage-salle" || (c.type === "Dépense" && c.libelle && c.libelle.trim().toLowerCase() === "chauffage salle des fêtes"))
+    );
+    if (exists) {
+        try { localStorage.setItem("foyer_cat_chauffage_salle_seeded", "1"); } catch (e) {}
+        return false;
+    }
+    try {
+        if (localStorage.getItem("foyer_cat_chauffage_salle_seeded") === "1") return false;
+    } catch (e) {}
+
+    const newCat = {
+        id: "cat-chauffage-salle",
+        libelle: "Chauffage Salle des Fêtes",
+        type: "Dépense"
+    };
+    catList.push(newCat);
+    try { localStorage.setItem("foyer_cat_chauffage_salle_seeded", "1"); } catch (e) {}
+    if (pushCloud && isCloudDb()) {
+        db.collection("categories").doc(newCat.id).set(newCat).catch(() => {});
+    }
+    return true;
+}
+
+async function ensureChauffageSalleCategory() {
     if (!Array.isArray(STATE.categories)) STATE.categories = [];
     let cat = STATE.categories.find(c =>
-        c.type === "Dépense" && (c.id === "cat-chauffage-mairie" || (c.libelle && c.libelle.trim().toLowerCase() === "reversement chauffage mairie"))
+        c.type === "Dépense" && (c.id === "cat-chauffage-salle" || (c.libelle && c.libelle.trim().toLowerCase() === "chauffage salle des fêtes"))
     );
     if (cat) return cat;
 
     cat = {
-        id: "cat-chauffage-mairie",
-        libelle: "Reversement Chauffage Mairie",
+        id: "cat-chauffage-salle",
+        libelle: "Chauffage Salle des Fêtes",
         type: "Dépense"
     };
     STATE.categories.push(cat);
+    try { localStorage.setItem("foyer_cat_chauffage_salle_seeded", "1"); } catch (e) {}
     if (isCloudDb()) {
         await db.collection("categories").doc(cat.id).set(cat);
     } else {
@@ -4007,7 +4041,9 @@ function isLocationSalleTransaction(t, catName = "") {
 function isChauffageMairieExpense(t, catName = "") {
     if (!t || t.type_flux !== "Dépense") return false;
     const normalizedCat = String(catName || t.categorie_nom || "").trim().toLowerCase();
-    return t.categorie_id === "cat-chauffage-mairie"
+    return t.categorie_id === "cat-chauffage-salle"
+        || normalizedCat === "chauffage salle des fêtes"
+        || t.categorie_id === "cat-chauffage-mairie"
         || normalizedCat === "reversement chauffage mairie";
 }
 
@@ -5250,10 +5286,9 @@ function renderBilanAnnuel() {
     let salleBrutRecettes = 0;
     let salleChauffageEncaisse = 0;
     let salleNetRecettes = 0;
-    let salleLocationCatName = "Location Salle";
     let chauffageDejaReverse = 0;
 
-    // 1. Process active transactions (filtered by period)
+    // 1. Process active transactions (filtered by period) — 100% standard accounting totals
     STATE.transactions.forEach(t => {
         if (t.paye && isDateInPeriod(t.date_transaction, STATE.currentPeriod)) {
             const amount = Number(t.montant) || 0;
@@ -5263,38 +5298,24 @@ function renderBilanAnnuel() {
             if (!t.manifestation_id || amount < 0) {
                 // General accounting only (including negative deductions reallocated to manifestations)
                 if (t.type_flux === "Recette") {
+                    recTotal += amount;
+                    catRecTotals[catName] = (catRecTotals[catName] || 0) + amount;
                     if (isLocationSalleTransaction(t, catName)) {
                         const chaufPart = getLinkedSalleHeatingForTransaction(t);
-                        const netLocPart = Math.max(0, Math.round((amount - chaufPart) * 100) / 100);
-                        salleLocationCatName = catName;
                         salleBrutRecettes += amount;
                         salleChauffageEncaisse += chaufPart;
-                        salleNetRecettes += netLocPart;
-                        recTotal += netLocPart;
-                        catRecTotals[catName] = (catRecTotals[catName] || 0) + netLocPart;
-                    } else {
-                        recTotal += amount;
-                        catRecTotals[catName] = (catRecTotals[catName] || 0) + amount;
+                        salleNetRecettes += Math.max(0, Math.round((amount - chaufPart) * 100) / 100);
                     }
                 } else {
+                    depTotal += amount;
+                    catDepTotals[catName] = (catDepTotals[catName] || 0) + amount;
                     if (isChauffageMairieExpense(t, catName)) {
-                        // Heating refunds to the Mairie settle the deducted heating receipts without double-counting
                         chauffageDejaReverse += amount;
-                    } else {
-                        depTotal += amount;
-                        catDepTotals[catName] = (catDepTotals[catName] || 0) + amount;
                     }
                 }
             }
         }
     });
-
-    // Guard: if Mairie heating refund exceeded collected heating, count the surplus as net expense
-    const chauffageSurplus = Math.max(0, Math.round((chauffageDejaReverse - salleChauffageEncaisse) * 100) / 100);
-    if (chauffageSurplus > 0) {
-        depTotal += chauffageSurplus;
-        catDepTotals["Reversement Chauffage Mairie (Surplus)"] = (catDepTotals["Reversement Chauffage Mairie (Surplus)"] || 0) + chauffageSurplus;
-    }
 
     // Collect reservations with heating in the active period for detail table
     const salleChauffageReservations = (STATE.salleReservations || [])
@@ -5328,21 +5349,6 @@ function renderBilanAnnuel() {
     // 2. Set stats widgets
     document.getElementById("bilan-total-recettes").innerText = recTotal.toFixed(2) + " €";
     document.getElementById("bilan-total-depenses").innerText = depTotal.toFixed(2) + " €";
-
-    const chaufKpiEl = document.getElementById("bilan-total-chauffage");
-    if (chaufKpiEl) {
-        chaufKpiEl.innerText = salleChauffageEncaisse.toFixed(2) + " €";
-    }
-    const chaufKpiSubEl = document.getElementById("bilan-chauffage-kpi-sub");
-    if (chaufKpiSubEl) {
-        if (salleChauffageEncaisse <= 0 && chauffageEnAttente <= 0) {
-            chaufKpiSubEl.innerText = "Déduit des recettes salle";
-        } else if (resteAReverserMairie > 0) {
-            chaufKpiSubEl.innerText = `Reste à reverser Mairie : ${resteAReverserMairie.toFixed(2)} €`;
-        } else {
-            chaufKpiSubEl.innerText = "Reversé à la Mairie ✅";
-        }
-    }
     
     let totalManifNet = 0;
     Object.keys(manifTotals).forEach(id => {
@@ -5395,13 +5401,9 @@ function renderBilanAnnuel() {
         } else {
             let rHtml = '';
             Object.keys(catRecTotals).forEach(name => {
-                const isSalleRow = (name === salleLocationCatName && salleChauffageEncaisse > 0);
-                const subNote = isSalleRow
-                    ? `<div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">Hors chauffage Mairie (Brut encaissé : ${salleBrutRecettes.toFixed(2)} € − Chauffage : ${salleChauffageEncaisse.toFixed(2)} €)</div>`
-                    : "";
                 rHtml += `
                     <tr>
-                        <td>${name}${subNote}</td>
+                        <td>${name}</td>
                         <td style="font-weight: 600; text-align: right; color: var(--secondary);">${catRecTotals[name].toFixed(2)} €</td>
                     </tr>
                 `;
@@ -5410,13 +5412,13 @@ function renderBilanAnnuel() {
         }
     }
 
-    // 3b. Render Salle Heating (Mairie Refund) Bilan Panel
+    // 3b. Render Salle Heating Summary Panel
     const chaufHeaderTotal = document.getElementById("bilan-chauffage-header-total");
     if (chaufHeaderTotal) chaufHeaderTotal.innerText = salleChauffageEncaisse.toFixed(2) + " €";
     const chaufBrutEl = document.getElementById("bilan-chauffage-brut-salle");
     if (chaufBrutEl) chaufBrutEl.innerText = salleBrutRecettes.toFixed(2) + " €";
     const chaufEncEl = document.getElementById("bilan-chauffage-encaisse");
-    if (chaufEncEl) chaufEncEl.innerText = `− ${salleChauffageEncaisse.toFixed(2)} €`;
+    if (chaufEncEl) chaufEncEl.innerText = salleChauffageEncaisse.toFixed(2) + " €";
     const chaufNetSalleEl = document.getElementById("bilan-chauffage-net-salle");
     if (chaufNetSalleEl) chaufNetSalleEl.innerText = salleNetRecettes.toFixed(2) + " €";
     const chaufRevEl = document.getElementById("bilan-chauffage-deja-reverse");
@@ -5430,7 +5432,7 @@ function renderBilanAnnuel() {
         if (resteAReverserMairie > 0) {
             chaufBtn.style.display = "inline-flex";
             chaufBtn.dataset.amount = resteAReverserMairie.toFixed(2);
-            chaufBtn.innerHTML = `<i data-lucide="banknote" style="width: 14px; height: 14px;"></i> Enregistrer chèque Mairie (${resteAReverserMairie.toFixed(2)} €)`;
+            chaufBtn.innerHTML = `<i data-lucide="banknote" style="width: 14px; height: 14px;"></i> Enregistrer dépense Chauffage (${resteAReverserMairie.toFixed(2)} €)`;
         } else {
             chaufBtn.style.display = "none";
             chaufBtn.dataset.amount = "0";
@@ -5663,7 +5665,7 @@ async function openChauffageMairieExpenseModal(amountOverride = null) {
         alert("Action non autorisée sur la comptabilité.");
         return;
     }
-    const cat = await ensureChauffageMairieCategory();
+    const cat = await ensureChauffageSalleCategory();
     const btn = document.getElementById("btn-bilan-cheque-chauffage-mairie");
     const rawAmt = amountOverride !== null ? Number(amountOverride) : Number(btn?.dataset?.amount || 0);
     const amount = Math.max(0, Math.round((rawAmt || 0) * 100) / 100);
@@ -5686,7 +5688,7 @@ async function openChauffageMairieExpenseModal(amountOverride = null) {
     }
     const descEl = document.getElementById("transaction-desc");
     if (descEl) {
-        descEl.value = `Reversement chauffage Salle des Fêtes à la Mairie (Saison ${STATE.currentPeriod})`;
+        descEl.value = `Chauffage Salle des Fêtes — Chèque Mairie (Saison ${STATE.currentPeriod})`;
     }
 }
 
@@ -9417,7 +9419,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.38";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.39";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -9436,8 +9438,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.38" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.38" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.39" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.39" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -9522,7 +9524,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.38";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.39";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
