@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.34`** (datée du *10 décembre 2026*).
+- **Version actuelle** : **`v8.35`** (datée du *10 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -278,6 +278,13 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
 - **Personnalisation du menu de gauche dans `Paramètres`** :
   - Section dédiée **« Affichage des Onglets du Menu »** (`#settings-menu-visibility-panel`) permettant à l'administrateur d'activer ou masquer individuellement chacun des 10 onglets fonctionnels (`dashboard`, `adherents`, `tennis`, `salle`, `comptabilite`, `bilan`, `manifestations`, `reserve`, `investissements`, `notes`), tandis que `Paramètres / Supabase` reste verrouillé actif pour éviter tout blocage.
   - **Persistance & Sync Cloud** : Stocké dans `localStorage` (`foyer_hidden_tabs`) et synchronisé en temps réel sur Supabase dans `settings/app` (`foyer_hidden_tabs`), avec application immédiate sur la barre latérale, les profils utilisateurs restreints, les cartes KPI liées et alertes du Tableau de bord.
+
+### N. Tarifs Prédéfinis pour la Salle des Fêtes (v8.35)
+- **Grille Tarifaire Configurable dans `Paramètres`** :
+  - Section dédiée **« Tarifs Prédéfinis (Salle des Fêtes) »** (`#settings-salle-tarifs-list`, `#form-add-salle-tarif`) permettant de consulter, créer, modifier et supprimer des formules tarifaires prédéfinies (libellé, tarif en € et caution optionnelle en €, ex. `1 journée = 50 €`, `2 jours (Week-end) = 80 €`, `Gratuit / Association / Mairie = 0 €`) ou de réinitialiser les valeurs par défaut.
+- **Sélection Rapide dans le Formulaire de Réservation (`#modal-salle`)** :
+  - Ajout d'un sélecteur `#salle-tarif-preset` permettant de choisir un tarif prédéfini lors de l'enregistrement ou de l'édition d'une réservation, pré-remplissant automatiquement `#salle-tarif` et `#salle-caution` et déclenchant la synchronisation comptable (`onSalleTarifOrPayChange()`).
+- **Persistance & Sync Cloud** : Stocké dans `localStorage` (`foyer_salle_tarifs`) et synchronisé en temps réel sur Supabase dans `settings/app` (`foyer_salle_tarifs`).
 
 ---
 

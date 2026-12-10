@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.34">
+    <link rel="stylesheet" href="index.css?v=8.35">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.34">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.34">
-    <link rel="manifest" href="manifest.json?v=8.34">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.34">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.35">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.35">
+    <link rel="manifest" href="manifest.json?v=8.35">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.35">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.34')
+                navigator.serviceWorker.register('sw.js?v=8.35')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.34"></script>
+    <script src="lucide.min.js?v=8.35"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.34" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.35" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.34" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.35" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.34" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.35" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -1200,13 +1200,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.34
+                            v8.35
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 10 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                📌 <strong>Activation / Masquage des Onglets du Menu (v8.34)</strong> : Nouvelle section dans <em>Paramètres</em> permettant d'activer ou de masquer individuellement les onglets du menu de gauche (ex : Réservation Tennis) avec effet immédiat, adaptation du Tableau de bord et synchronisation Cloud en temps réel.
+                                📌 <strong>Tarifs Prédéfinis de la Salle des Fêtes (v8.35)</strong> : Ajout d'une grille de tarifs prédéfinis paramétrable dans <em>Paramètres</em> (libellé, montant € et caution € optionnelle, ex. 1 journée = 50 €, 2 jours = 80 €) avec sélecteur rapide dans le formulaire de réservation pour consulter les prix et pré-remplir automatiquement le montant et la caution.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -1679,6 +1679,57 @@
                         </div>
                         <button type="submit" class="btn btn-primary">
                             <i data-lucide="plus"></i> Ajouter un type
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Salle des Fetes Predefined Tariffs Settings Panel -->
+                <div class="glass-panel" style="margin-top: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+                        <div>
+                            <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                                <i data-lucide="tags" style="color: var(--primary);"></i> Tarifs Prédéfinis (Salle des Fêtes)
+                            </h2>
+                            <p style="color: var(--text-muted); margin: 8px 0 0 0; font-size: 0.9rem; line-height: 1.5;">
+                                Paramétrez vos tarifs de location (ex : 1 journée = 50 €, 2 jours = 80 €...). Vous pourrez les consulter ici pour renseigner les locataires et les sélectionner directement lors d'une réservation.
+                            </p>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="resetSalleTarifsSetting()" title="Rétablir les tarifs par défaut">
+                            <i data-lucide="rotate-ccw"></i> Réinitialiser par défaut
+                        </button>
+                    </div>
+
+                    <div class="table-responsive" style="margin-bottom: 16px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Formule / Durée</th>
+                                    <th style="width: 140px;">Tarif (€)</th>
+                                    <th style="width: 140px;">Caution (€)</th>
+                                    <th style="width: 90px; text-align: center;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="settings-salle-tarifs-list">
+                                <!-- Dynamic predefined tariffs list -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <form id="form-add-salle-tarif" onsubmit="addSalleTarifSetting(event)" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding-top: 12px; border-top: 1px dashed var(--border-color);">
+                        <div class="form-group" style="margin: 0; flex: 1; min-width: 200px;">
+                            <label for="new-salle-tarif-label" style="font-size: 0.8rem;">Formule / Durée</label>
+                            <input type="text" id="new-salle-tarif-label" placeholder="Ex: 1 journée, Week-end (2 jours)..." required>
+                        </div>
+                        <div class="form-group" style="margin: 0; width: 130px;">
+                            <label for="new-salle-tarif-amount" style="font-size: 0.8rem;">Tarif (€)</label>
+                            <input type="number" id="new-salle-tarif-amount" step="0.01" min="0" placeholder="50.00" required>
+                        </div>
+                        <div class="form-group" style="margin: 0; width: 130px;">
+                            <label for="new-salle-tarif-caution" style="font-size: 0.8rem;">Caution (€) opt.</label>
+                            <input type="number" id="new-salle-tarif-caution" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="plus"></i> Ajouter un tarif
                         </button>
                     </form>
                 </div>
@@ -2885,12 +2936,21 @@
                         <input type="email" id="salle-email" placeholder="contact@exemple.fr">
                     </div>
                     <div class="form-group">
+                        <label for="salle-tarif-preset">Tarif prédéfini (optionnel)</label>
+                        <select id="salle-tarif-preset" onchange="onSalleTarifPresetChange()">
+                            <option value="">-- Tarif personnalisé / Saisie libre --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
                         <label for="salle-tarif">Tarif Location (€)</label>
-                        <input type="number" id="salle-tarif" step="0.01" min="0" placeholder="0.00" oninput="onSalleTarifOrPayChange()">
+                        <input type="number" id="salle-tarif" step="0.01" min="0" placeholder="0.00" oninput="onSalleTarifInputChange()">
                     </div>
                     <div class="form-group">
                         <label for="salle-caution">Caution (€)</label>
-                        <input type="number" id="salle-caution" step="0.01" min="0" placeholder="0.00">
+                        <input type="number" id="salle-caution" step="0.01" min="0" placeholder="0.00" oninput="syncSalleTarifPresetFromAmount()">
                     </div>
                 </div>
 
@@ -2978,6 +3038,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.34"></script>
+    <script src="app.js?v=8.35"></script>
 </body>
 </html>

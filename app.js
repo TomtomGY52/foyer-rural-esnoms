@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.34";
+const APP_VERSION = "8.35";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -329,6 +329,7 @@ function initApp() {
     setupSubNavigation();
     initLogo();
     initSalleTypes();
+    initSalleTarifs();
     initMenuTabsVisibility();
     
     // Apply saved sidebar collapse preference on desktop
@@ -850,13 +851,19 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_salle_types", JSON.stringify(normalizedTypes));
                 populateSalleTypeDropdowns();
             }
+            if (Array.isArray(data.foyer_salle_tarifs)) {
+                const normalizedTarifs = normalizeSalleTarifsList(data.foyer_salle_tarifs);
+                STATE.salleTarifs = normalizedTarifs;
+                localStorage.setItem("foyer_salle_tarifs", JSON.stringify(normalizedTarifs));
+                populateSalleTarifPresetsDropdown();
+            }
             if (Array.isArray(data.foyer_hidden_tabs)) {
                 const normalizedHidden = normalizeHiddenTabsList(data.foyer_hidden_tabs);
                 STATE.hiddenTabs = normalizedHidden;
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.34";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.35";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -1421,9 +1428,10 @@ function refreshAllViews() {
     updateSortIndicators('investissements');
     updateSortIndicators('adherents');
     
-    // Refresh Settings Categories, Salle Types & Menu Visibility editors
+    // Refresh Settings Categories, Salle Types/Tarifs & Menu Visibility editors
     renderSettingsCategoriesList();
     renderSettingsSalleTypesList();
+    renderSettingsSalleTarifsList();
     renderSettingsMenuTabsList();
 
     // Render Fête Rurale Panel
@@ -2818,6 +2826,261 @@ async function resetSalleTypesSetting() {
     await persistSalleTypes(DEFAULT_SALLE_RESERVATION_TYPES.map(t => ({ ...t })));
 }
 
+// ============================================================================
+// --- SALLE DES FETES PREDEFINED TARIFFS (SETTINGS & MODAL PRESETS) ---
+// ============================================================================
+const DEFAULT_SALLE_TARIFS = [
+    { id: "tarif-1j", label: "1 journée", montant: 50, caution: 0 },
+    { id: "tarif-2j", label: "2 jours (Week-end)", montant: 80, caution: 0 },
+    { id: "tarif-gratuit", label: "Gratuit / Association / Mairie", montant: 0, caution: 0 }
+];
+
+function normalizeSalleTarifsList(rawList) {
+    if (!Array.isArray(rawList)) {
+        return DEFAULT_SALLE_TARIFS.map(t => ({ ...t }));
+    }
+    const seenIds = new Set();
+    const cleaned = [];
+    rawList.forEach((item, idx) => {
+        if (!item || typeof item !== "object") return;
+        const label = String(item.label || item.nom || "").trim();
+        if (!label) return;
+        let id = String(item.id || `tarif-${idx + 1}`).trim();
+        while (seenIds.has(id)) id += "-dup";
+        seenIds.add(id);
+        const montant = Math.max(0, Number(item.montant) || 0);
+        const caution = Math.max(0, Number(item.caution) || 0);
+        cleaned.push({ id, label, montant, caution });
+    });
+    return cleaned;
+}
+
+function getSalleTarifsList() {
+    if (Array.isArray(STATE.salleTarifs)) {
+        return STATE.salleTarifs;
+    }
+    try {
+        const stored = localStorage.getItem("foyer_salle_tarifs");
+        if (stored !== null) {
+            STATE.salleTarifs = normalizeSalleTarifsList(JSON.parse(stored));
+            return STATE.salleTarifs;
+        }
+    } catch (e) {
+        console.warn("Erreur lecture foyer_salle_tarifs:", e);
+    }
+    STATE.salleTarifs = DEFAULT_SALLE_TARIFS.map(t => ({ ...t }));
+    return STATE.salleTarifs;
+}
+
+function populateSalleTarifPresetsDropdown(explicitValue = null) {
+    const sel = document.getElementById("salle-tarif-preset");
+    if (!sel) return;
+    const prevVal = explicitValue !== null ? explicitValue : sel.value;
+    const tarifs = getSalleTarifsList();
+
+    let opts = `<option value="">-- Tarif personnalisé / Saisie libre --</option>`;
+    tarifs.forEach(t => {
+        const amtStr = `${Number(t.montant || 0).toFixed(2)} €`;
+        const cautionStr = Number(t.caution) > 0 ? ` (Caution ${Number(t.caution).toFixed(2)} €)` : "";
+        opts += `<option value="${escapeSalleHtml(t.id)}">${escapeSalleHtml(t.label)} — ${amtStr}${cautionStr}</option>`;
+    });
+    sel.innerHTML = opts;
+
+    if (prevVal && tarifs.some(t => t.id === prevVal)) {
+        sel.value = prevVal;
+    } else {
+        sel.value = "";
+    }
+}
+
+function syncSalleTarifPresetFromAmount() {
+    const sel = document.getElementById("salle-tarif-preset");
+    const tarifEl = document.getElementById("salle-tarif");
+    const cautionEl = document.getElementById("salle-caution");
+    if (!sel || !tarifEl) return;
+
+    const rawTarif = tarifEl.value.trim();
+    if (rawTarif === "") {
+        sel.value = "";
+        return;
+    }
+    const curTarif = Number(rawTarif) || 0;
+    const curCaution = Number(cautionEl?.value) || 0;
+    const tarifs = getSalleTarifsList();
+
+    // Exact match on both montant and caution first, then montant-only if caution is empty/0
+    const exactMatch = tarifs.find(t => Number(t.montant) === curTarif && Number(t.caution || 0) === curCaution)
+        || tarifs.find(t => Number(t.montant) === curTarif && (Number(t.caution || 0) === 0 || curCaution === 0));
+    sel.value = exactMatch ? exactMatch.id : "";
+}
+
+function onSalleTarifPresetChange() {
+    const sel = document.getElementById("salle-tarif-preset");
+    const tarifEl = document.getElementById("salle-tarif");
+    const cautionEl = document.getElementById("salle-caution");
+    if (!sel || !tarifEl) return;
+
+    const presetId = sel.value;
+    if (!presetId) {
+        onSalleTarifOrPayChange();
+        return;
+    }
+    const preset = getSalleTarifsList().find(t => t.id === presetId);
+    if (preset) {
+        tarifEl.value = Number(preset.montant || 0);
+        if (cautionEl) {
+            cautionEl.value = Number(preset.caution) > 0 ? Number(preset.caution) : "";
+        }
+    }
+    onSalleTarifOrPayChange();
+}
+
+function onSalleTarifInputChange() {
+    syncSalleTarifPresetFromAmount();
+    onSalleTarifOrPayChange();
+}
+
+function initSalleTarifs() {
+    getSalleTarifsList();
+    populateSalleTarifPresetsDropdown();
+    renderSettingsSalleTarifsList();
+}
+
+async function persistSalleTarifs(tarifsList) {
+    const normalized = normalizeSalleTarifsList(tarifsList);
+    STATE.salleTarifs = normalized;
+    localStorage.setItem("foyer_salle_tarifs", JSON.stringify(normalized));
+
+    if (isCloudDb()) {
+        try {
+            await db.collection("settings").doc("app").set({ foyer_salle_tarifs: normalized }, { merge: true });
+        } catch (err) {
+            console.error("Erreur synchronisation tarifs Salle des Fêtes:", err);
+        }
+    }
+
+    populateSalleTarifPresetsDropdown();
+    renderSettingsSalleTarifsList();
+}
+
+function renderSettingsSalleTarifsList() {
+    const tbody = document.getElementById("settings-salle-tarifs-list");
+    if (!tbody) return;
+    const tarifs = getSalleTarifsList();
+
+    if (tarifs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 16px;">Aucun tarif prédéfini configuré. Ajoutez-en un ci-dessous.</td></tr>`;
+        return;
+    }
+
+    let html = "";
+    tarifs.forEach(t => {
+        const safeId = escapeSalleHtml(t.id);
+        html += `
+            <tr>
+                <td>
+                    <input type="text" value="${escapeSalleHtml(t.label)}" aria-label="Libellé du tarif ${escapeSalleHtml(t.label)}" onchange="updateSalleTarifFieldSetting('${safeId}', 'label', this)">
+                </td>
+                <td>
+                    <input type="number" step="0.01" min="0" value="${Number(t.montant || 0)}" aria-label="Montant pour ${escapeSalleHtml(t.label)}" onchange="updateSalleTarifFieldSetting('${safeId}', 'montant', this)">
+                </td>
+                <td>
+                    <input type="number" step="0.01" min="0" value="${Number(t.caution || 0)}" aria-label="Caution pour ${escapeSalleHtml(t.label)}" onchange="updateSalleTarifFieldSetting('${safeId}', 'caution', this)">
+                </td>
+                <td style="text-align: center;">
+                    <button type="button" class="btn btn-secondary btn-icon-only" style="color: var(--danger);" onclick="deleteSalleTarifSetting('${safeId}')" title="Supprimer ce tarif">
+                        <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+    safeCreateIcons();
+}
+
+async function updateSalleTarifFieldSetting(tarifId, field, inputEl) {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        renderSettingsSalleTarifsList();
+        return;
+    }
+    const tarifs = getSalleTarifsList().map(t => ({ ...t }));
+    const target = tarifs.find(t => t.id === tarifId);
+    if (!target) return;
+
+    if (field === "label") {
+        const newLabel = String(inputEl?.value || "").trim();
+        if (!newLabel) {
+            alert("Le libellé du tarif ne peut pas être vide.");
+            if (inputEl) inputEl.value = target.label;
+            return;
+        }
+        target.label = newLabel;
+    } else if (field === "montant" || field === "caution") {
+        const num = Math.max(0, Number(inputEl?.value) || 0);
+        target[field] = num;
+        if (inputEl) inputEl.value = num;
+    }
+
+    await persistSalleTarifs(tarifs);
+}
+
+async function addSalleTarifSetting(e) {
+    e.preventDefault();
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    const labelEl = document.getElementById("new-salle-tarif-label");
+    const montantEl = document.getElementById("new-salle-tarif-amount");
+    const cautionEl = document.getElementById("new-salle-tarif-caution");
+
+    const label = String(labelEl?.value || "").trim();
+    const montant = Math.max(0, Number(montantEl?.value) || 0);
+    const caution = Math.max(0, Number(cautionEl?.value) || 0);
+
+    if (!label) {
+        alert("Veuillez saisir le libellé de la formule / durée.");
+        return;
+    }
+
+    const tarifs = getSalleTarifsList().map(t => ({ ...t }));
+    tarifs.push({
+        id: "tarif-" + Date.now() + "-" + Math.random().toString(36).substr(2, 4),
+        label,
+        montant,
+        caution
+    });
+
+    if (labelEl) labelEl.value = "";
+    if (montantEl) montantEl.value = "";
+    if (cautionEl) cautionEl.value = "";
+    await persistSalleTarifs(tarifs);
+}
+
+async function deleteSalleTarifSetting(tarifId) {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    const tarifs = getSalleTarifsList().map(t => ({ ...t }));
+    const target = tarifs.find(t => t.id === tarifId);
+    if (!target) return;
+    if (!confirm(`Supprimer le tarif "${target.label}" (${Number(target.montant || 0).toFixed(2)} €) ?`)) return;
+
+    await persistSalleTarifs(tarifs.filter(t => t.id !== tarifId));
+}
+
+async function resetSalleTarifsSetting() {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    if (!confirm("Rétablir les tarifs prédéfinis d'origine (1 journée = 50 €, 2 jours = 80 €, Gratuit = 0 €) ?")) return;
+    await persistSalleTarifs(DEFAULT_SALLE_TARIFS.map(t => ({ ...t })));
+}
+
 const SALLE_SQL_MIGRATION = `-- Migration Supabase : Planning de réservation de la Salle des Fêtes
 CREATE TABLE IF NOT EXISTS public.salle_reservations (
     id text PRIMARY KEY,
@@ -3554,6 +3817,7 @@ function openSalleModalForDate(dateStr = null) {
     const defaultDate = dateStr || formatYmdParts(salleActiveYear, now.getMonth(), Math.min(now.getDate(), maxDay));
     const defaultTypeName = getSalleTypesList()[0]?.name || "Particulier / Famille";
     populateSalleTypeDropdowns();
+    populateSalleTarifPresetsDropdown("");
     document.getElementById("salle-res-id").value = "";
     document.getElementById("modal-salle-title").innerText = "Nouvelle Réservation — Salle des Fêtes";
     document.getElementById("salle-date-debut").value = defaultDate;
@@ -3606,6 +3870,8 @@ function editSalleReservation(id) {
     document.getElementById("salle-statut").value = r.statut || "Confirmée";
     document.getElementById("salle-tarif").value = r.tarif ? Number(r.tarif) : "";
     document.getElementById("salle-caution").value = r.caution ? Number(r.caution) : "";
+    populateSalleTarifPresetsDropdown();
+    syncSalleTarifPresetFromAmount();
     document.getElementById("salle-commentaire").value = r.commentaire || "";
 
     const linkedTx = r.transaction_id ? (STATE.transactions || []).find(t => t.id === r.transaction_id) : null;
@@ -6839,8 +7105,9 @@ function populateSelectOptions(selectedManifId = null) {
         }
     }
 
-    // 6. Populate Salle des Fêtes reservation types dropdowns
+    // 6. Populate Salle des Fêtes reservation types & tariff presets dropdowns
     populateSalleTypeDropdowns();
+    populateSalleTarifPresetsDropdown();
 }
 
 function updateTransactionCategoriesDropdown() {
@@ -8617,7 +8884,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.34";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.35";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8636,8 +8903,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.34" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.34" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.35" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.35" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -8722,7 +8989,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.34";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.35";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
