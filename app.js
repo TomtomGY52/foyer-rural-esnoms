@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.30";
+const APP_VERSION = "8.31";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -327,6 +327,7 @@ function initApp() {
     setupNavigation();
     setupSubNavigation();
     initLogo();
+    initSalleTypes();
     
     // Apply saved sidebar collapse preference on desktop
     if (window.innerWidth > 768) {
@@ -841,8 +842,14 @@ function startSupabaseSync() {
             if (data.foyer_cotisation_amount !== undefined) {
                 localStorage.setItem("foyer_cotisation_amount", data.foyer_cotisation_amount);
             }
+            if (Array.isArray(data.foyer_salle_types) && data.foyer_salle_types.length > 0) {
+                const normalizedTypes = normalizeSalleTypesList(data.foyer_salle_types);
+                STATE.salleTypes = normalizedTypes;
+                localStorage.setItem("foyer_salle_types", JSON.stringify(normalizedTypes));
+                populateSalleTypeDropdowns();
+            }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.30";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.31";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -1402,8 +1409,9 @@ function refreshAllViews() {
     updateSortIndicators('investissements');
     updateSortIndicators('adherents');
     
-    // Refresh Settings Categories editor
+    // Refresh Settings Categories & Salle Types editors
     renderSettingsCategoriesList();
+    renderSettingsSalleTypesList();
 
     // Render Fête Rurale Panel
     renderFeteRurale();
@@ -2462,14 +2470,335 @@ const SALLE_MONTH_NAMES = [
     "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
 ];
 const SALLE_WEEKDAY_LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
-const SALLE_TYPE_DEFAULT_COLORS = {
-    "Particulier": "#0284c7",
-    "Association / Foyer": "#4f46e5",
-    "Commune / Mairie": "#059669",
-    "Mariage / Fête": "#d97706",
-    "Réunion": "#9333ea",
-    "Autre": "#475569"
-};
+const DEFAULT_SALLE_RESERVATION_TYPES = [
+    { id: "type-particulier", name: "Particulier / Famille", color: "#0284c7", legacyKey: "Particulier" },
+    { id: "type-asso", name: "Association / Foyer", color: "#4f46e5", legacyKey: "Association / Foyer" },
+    { id: "type-commune", name: "Commune / Mairie", color: "#059669", legacyKey: "Commune / Mairie" },
+    { id: "type-mariage", name: "Mariage / Grande Fête", color: "#d97706", legacyKey: "Mariage / Fête" },
+    { id: "type-reunion", name: "Réunion / AG", color: "#9333ea", legacyKey: "Réunion" },
+    { id: "type-autre", name: "Autre", color: "#475569", legacyKey: "Autre" }
+];
+
+function normalizeSalleTypesList(rawList) {
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+        return DEFAULT_SALLE_RESERVATION_TYPES.map(t => ({ ...t }));
+    }
+    const seenIds = new Set();
+    const cleaned = [];
+    rawList.forEach((item, idx) => {
+        if (!item || typeof item !== "object") return;
+        const name = String(item.name || item.label || item.key || "").trim();
+        if (!name) return;
+        let id = String(item.id || `type-${idx + 1}`).trim();
+        while (seenIds.has(id)) id += "-dup";
+        seenIds.add(id);
+        cleaned.push({
+            id,
+            name,
+            color: sanitizeSalleColor(item.color),
+            legacyKey: item.legacyKey ? String(item.legacyKey).trim() : ""
+        });
+    });
+    return cleaned.length > 0 ? cleaned : DEFAULT_SALLE_RESERVATION_TYPES.map(t => ({ ...t }));
+}
+
+function getSalleTypesList() {
+    if (Array.isArray(STATE.salleTypes) && STATE.salleTypes.length > 0) {
+        return STATE.salleTypes;
+    }
+    try {
+        const stored = localStorage.getItem("foyer_salle_types");
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            STATE.salleTypes = normalizeSalleTypesList(parsed);
+            return STATE.salleTypes;
+        }
+    } catch (e) {
+        console.warn("Erreur lecture foyer_salle_types:", e);
+    }
+    STATE.salleTypes = DEFAULT_SALLE_RESERVATION_TYPES.map(t => ({ ...t }));
+    return STATE.salleTypes;
+}
+
+function resolveSalleTypeConfig(typeValue) {
+    const types = getSalleTypesList();
+    if (!typeValue) return types[0] || null;
+    const raw = String(typeValue).trim();
+    const lower = raw.toLowerCase();
+
+    // 1. Exact or case-insensitive match on current configured name
+    let match = types.find(t => t.name === raw) || types.find(t => t.name.toLowerCase() === lower);
+    if (match) return match;
+
+    // 2. Fallback on legacyKey (existing reservations saved before type customization)
+    match = types.find(t => t.legacyKey && t.legacyKey.toLowerCase() === lower);
+    if (match) return match;
+
+    // 3. Fallback on id
+    match = types.find(t => t.id === raw);
+    return match || null;
+}
+
+function getSalleTypeDisplayLabel(typeValue) {
+    const resolved = resolveSalleTypeConfig(typeValue);
+    if (resolved) return resolved.name;
+    return typeValue || getSalleTypesList()[0]?.name || "Particulier / Famille";
+}
+
+function populateSalleTypeDropdowns() {
+    const types = getSalleTypesList();
+
+    const filterSel = document.getElementById("filter-salle-type");
+    if (filterSel) {
+        const prevVal = filterSel.value;
+        let opts = `<option value="">Tous les types</option>`;
+        types.forEach(t => {
+            opts += `<option value="${escapeSalleHtml(t.name)}">${escapeSalleHtml(t.name)}</option>`;
+        });
+        filterSel.innerHTML = opts;
+        if (prevVal) {
+            const resolved = resolveSalleTypeConfig(prevVal);
+            filterSel.value = resolved ? resolved.name : "";
+        }
+    }
+
+    const modalSel = document.getElementById("salle-type");
+    if (modalSel) {
+        const prevVal = modalSel.value;
+        let opts = "";
+        types.forEach(t => {
+            opts += `<option value="${escapeSalleHtml(t.name)}">${escapeSalleHtml(t.name)}</option>`;
+        });
+        modalSel.innerHTML = opts;
+        if (prevVal) {
+            const resolved = resolveSalleTypeConfig(prevVal);
+            if (resolved) {
+                modalSel.value = resolved.name;
+            }
+        }
+        if (!modalSel.value && types[0]) {
+            modalSel.value = types[0].name;
+        }
+        updateSalleTypeColorPreview(modalSel.value);
+    }
+}
+
+function initSalleTypes() {
+    getSalleTypesList();
+    populateSalleTypeDropdowns();
+    renderSettingsSalleTypesList();
+}
+
+async function persistSalleTypes(typesList) {
+    const normalized = normalizeSalleTypesList(typesList);
+    STATE.salleTypes = normalized;
+    localStorage.setItem("foyer_salle_types", JSON.stringify(normalized));
+
+    if (isCloudDb()) {
+        try {
+            await db.collection("settings").doc("app").set({ foyer_salle_types: normalized }, { merge: true });
+        } catch (err) {
+            console.error("Erreur synchronisation types de réservation:", err);
+        }
+    }
+
+    populateSalleTypeDropdowns();
+    renderSettingsSalleTypesList();
+    renderSalleReservations();
+}
+
+async function syncRenamedOrRecoloredReservations(matchNames, newName, newColor) {
+    if (!Array.isArray(STATE.salleReservations) || STATE.salleReservations.length === 0) return;
+    const matchSet = new Set(matchNames.filter(Boolean).map(s => String(s).trim().toLowerCase()));
+    const updatedList = [];
+
+    STATE.salleReservations.forEach(r => {
+        const curType = String(r.type_reservation || "").trim().toLowerCase();
+        if (matchSet.has(curType)) {
+            if (newName) r.type_reservation = newName;
+            if (newColor) r.couleur = newColor;
+            updatedList.push(r);
+        }
+    });
+
+    if (updatedList.length === 0) return;
+
+    try {
+        if (dbMode === "supabase" && window.supabaseClient) {
+            if (salleStorageMode === "table") {
+                for (const res of updatedList) {
+                    const payload = sanitizeForPostgres("salle_reservations", res);
+                    await window.supabaseClient.from("salle_reservations").upsert(payload);
+                }
+            } else if (salleStorageMode === "settings_fallback") {
+                await db.collection("settings").doc("salle_reservations").set({ items: STATE.salleReservations });
+            }
+        } else if (isCloudDb()) {
+            for (const res of updatedList) {
+                await db.collection("salleReservations").doc(res.id).set(res);
+            }
+        }
+    } catch (err) {
+        console.warn("Mise à jour en base des réservations liées au type:", err);
+    }
+    saveState();
+}
+
+function renderSettingsSalleTypesList() {
+    const tbody = document.getElementById("settings-salle-types-list");
+    if (!tbody) return;
+    const types = getSalleTypesList();
+
+    let html = "";
+    types.forEach(t => {
+        const canDelete = types.length > 1;
+        const safeId = escapeSalleHtml(t.id);
+        html += `
+            <tr>
+                <td>
+                    <div class="salle-type-color-row">
+                        <input type="color" value="${sanitizeSalleColor(t.color)}" class="salle-type-color-picker" aria-label="Couleur pour ${escapeSalleHtml(t.name)}" onchange="updateSalleTypeColorSetting('${safeId}', this.value)">
+                        <span class="salle-type-hex">${sanitizeSalleColor(t.color)}</span>
+                    </div>
+                </td>
+                <td>
+                    <input type="text" value="${escapeSalleHtml(t.name)}" aria-label="Nom du type ${escapeSalleHtml(t.name)}" onchange="updateSalleTypeNameSetting('${safeId}', this)">
+                </td>
+                <td style="text-align: center;">
+                    <button type="button" class="btn btn-secondary btn-icon-only" style="color: var(--danger); ${canDelete ? "" : "opacity: 0.35; cursor: not-allowed;"}" onclick="deleteSalleTypeSetting('${safeId}')" ${canDelete ? "" : "disabled"} title="${canDelete ? "Supprimer ce type" : "Au moins un type doit être conservé"}">
+                        <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+    safeCreateIcons();
+}
+
+async function updateSalleTypeColorSetting(typeId, newColor) {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        renderSettingsSalleTypesList();
+        return;
+    }
+    const types = getSalleTypesList().map(t => ({ ...t }));
+    const target = types.find(t => t.id === typeId);
+    if (!target) return;
+
+    const cleanColor = sanitizeSalleColor(newColor);
+    target.color = cleanColor;
+
+    await syncRenamedOrRecoloredReservations([target.name, target.legacyKey], null, cleanColor);
+    await persistSalleTypes(types);
+}
+
+async function updateSalleTypeNameSetting(typeId, inputEl) {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        renderSettingsSalleTypesList();
+        return;
+    }
+    const types = getSalleTypesList().map(t => ({ ...t }));
+    const target = types.find(t => t.id === typeId);
+    if (!target) return;
+
+    const newName = String(inputEl?.value || "").trim();
+    if (!newName) {
+        alert("Le nom du type de réservation ne peut pas être vide.");
+        if (inputEl) inputEl.value = target.name;
+        return;
+    }
+
+    const duplicate = types.some(t => t.id !== typeId && t.name.toLowerCase() === newName.toLowerCase());
+    if (duplicate) {
+        alert(`Le type "${newName}" existe déjà.`);
+        if (inputEl) inputEl.value = target.name;
+        return;
+    }
+
+    const oldName = target.name;
+    if (oldName === newName) return;
+
+    const matchNames = [oldName, target.legacyKey];
+    target.name = newName;
+
+    await syncRenamedOrRecoloredReservations(matchNames, newName, target.color);
+    await persistSalleTypes(types);
+}
+
+async function addSalleTypeSetting(e) {
+    e.preventDefault();
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    const nameInput = document.getElementById("new-salle-type-name");
+    const colorInput = document.getElementById("new-salle-type-color");
+    const name = String(nameInput?.value || "").trim();
+    const color = sanitizeSalleColor(colorInput?.value || "#0ea5e9");
+
+    if (!name) {
+        alert("Veuillez saisir un nom pour le nouveau type.");
+        return;
+    }
+
+    const types = getSalleTypesList().map(t => ({ ...t }));
+    if (types.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+        alert(`Le type "${name}" existe déjà.`);
+        return;
+    }
+
+    types.push({
+        id: "type-" + Date.now() + "-" + Math.random().toString(36).substr(2, 4),
+        name,
+        color,
+        legacyKey: ""
+    });
+
+    if (nameInput) nameInput.value = "";
+    await persistSalleTypes(types);
+}
+
+async function deleteSalleTypeSetting(typeId) {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    const types = getSalleTypesList().map(t => ({ ...t }));
+    if (types.length <= 1) {
+        alert("Vous devez conserver au moins un type de réservation.");
+        return;
+    }
+    const target = types.find(t => t.id === typeId);
+    if (!target) return;
+
+    const remaining = types.filter(t => t.id !== typeId);
+    const fallbackType = remaining[0];
+    const impacted = (STATE.salleReservations || []).filter(r => {
+        const resolved = resolveSalleTypeConfig(r.type_reservation);
+        return resolved && resolved.id === typeId;
+    });
+
+    const warnMsg = impacted.length > 0
+        ? `Supprimer le type "${target.name}" ?\n${impacted.length} réservation(s) existante(s) seront basculées vers "${fallbackType.name}".`
+        : `Supprimer le type "${target.name}" ?`;
+    if (!confirm(warnMsg)) return;
+
+    if (impacted.length > 0) {
+        await syncRenamedOrRecoloredReservations([target.name, target.legacyKey], fallbackType.name, fallbackType.color);
+    }
+    await persistSalleTypes(remaining);
+}
+
+async function resetSalleTypesSetting() {
+    if (isCloudDb() && STATE.currentUserProfile) {
+        alert("Action réservée à l'administrateur maître.");
+        return;
+    }
+    if (!confirm("Rétablir les 6 types de réservation et leurs couleurs d'origine ?")) return;
+    await persistSalleTypes(DEFAULT_SALLE_RESERVATION_TYPES.map(t => ({ ...t })));
+}
 
 const SALLE_SQL_MIGRATION = `-- Migration Supabase : Planning de réservation de la Salle des Fêtes
 CREATE TABLE IF NOT EXISTS public.salle_reservations (
@@ -2540,7 +2869,10 @@ let salleStorageMode = 'local'; // 'table', 'settings_fallback', 'local'
 let salleSyncUnsub = null;
 
 function getSalleColorForType(typeReservation) {
-    return SALLE_TYPE_DEFAULT_COLORS[typeReservation] || "#0284c7";
+    const resolved = resolveSalleTypeConfig(typeReservation);
+    if (resolved) return sanitizeSalleColor(resolved.color);
+    const first = getSalleTypesList()[0];
+    return first ? sanitizeSalleColor(first.color) : "#0284c7";
 }
 
 function escapeSalleHtml(str) {
@@ -2740,12 +3072,19 @@ function getFilteredSalleReservations() {
     const search = (document.getElementById("search-salle")?.value || "").trim().toLowerCase();
     const typeFilter = document.getElementById("filter-salle-type")?.value || "";
     const hideCancelled = document.getElementById("salle-hide-cancelled")?.checked ?? true;
+    const filterTypeCfg = typeFilter ? resolveSalleTypeConfig(typeFilter) : null;
 
     return (STATE.salleReservations || []).filter(r => {
         if (hideCancelled && r.statut === "Annulée") return false;
-        if (typeFilter && r.type_reservation !== typeFilter) return false;
+        if (typeFilter) {
+            const resTypeCfg = resolveSalleTypeConfig(r.type_reservation);
+            const matchesId = filterTypeCfg && resTypeCfg && filterTypeCfg.id === resTypeCfg.id;
+            const matchesRaw = (r.type_reservation || "") === typeFilter;
+            if (!matchesId && !matchesRaw) return false;
+        }
         if (search) {
-            const hay = `${r.titre || ""} ${r.locataire || ""} ${r.type_reservation || ""} ${r.commentaire || ""}`.toLowerCase();
+            const displayType = getSalleTypeDisplayLabel(r.type_reservation);
+            const hay = `${r.titre || ""} ${r.locataire || ""} ${r.type_reservation || ""} ${displayType} ${r.commentaire || ""}`.toLowerCase();
             if (!hay.includes(search)) return false;
         }
         return true;
@@ -2990,7 +3329,7 @@ function renderSalleReservations() {
                         </td>
                         <td>${hoursLabel}</td>
                         <td><div style="display: flex; flex-direction: column; gap: 2px;">${contactParts.join("") || '<span style="color: var(--text-muted);">—</span>'}</div></td>
-                        <td>${escapeSalleHtml(r.type_reservation || "Particulier")}</td>
+                        <td>${escapeSalleHtml(getSalleTypeDisplayLabel(r.type_reservation))}</td>
                         <td>${statutBadge}</td>
                         <td>${tarifHtml}</td>
                         <td>${actionsHtml}</td>
@@ -3013,7 +3352,7 @@ function updateSalleTypeColorPreview(typeReservation) {
 }
 
 function onSalleTypeChange() {
-    const typeVal = document.getElementById("salle-type")?.value || "Particulier";
+    const typeVal = document.getElementById("salle-type")?.value || getSalleTypesList()[0]?.name || "Particulier / Famille";
     updateSalleTypeColorPreview(typeVal);
 }
 
@@ -3088,7 +3427,7 @@ function buildSalleTransactionDescription(record) {
 
     const details = [
         `Location Salle — ${record.titre} (${datePart}${timePart})`,
-        `Type: ${record.type_reservation || "Particulier"}`
+        `Type: ${getSalleTypeDisplayLabel(record.type_reservation)}`
     ];
     if (record.locataire) details.push(`Locataire: ${record.locataire}`);
     if (record.telephone) details.push(`Tél: ${record.telephone}`);
@@ -3195,12 +3534,14 @@ function openSalleModalForDate(dateStr = null) {
     const now = new Date();
     const maxDay = new Date(salleActiveYear, now.getMonth() + 1, 0).getDate();
     const defaultDate = dateStr || formatYmdParts(salleActiveYear, now.getMonth(), Math.min(now.getDate(), maxDay));
+    const defaultTypeName = getSalleTypesList()[0]?.name || "Particulier / Famille";
+    populateSalleTypeDropdowns();
     document.getElementById("salle-res-id").value = "";
     document.getElementById("modal-salle-title").innerText = "Nouvelle Réservation — Salle des Fêtes";
     document.getElementById("salle-date-debut").value = defaultDate;
     document.getElementById("salle-date-fin").value = defaultDate;
     document.getElementById("salle-date-fin").min = defaultDate;
-    document.getElementById("salle-type").value = "Particulier";
+    document.getElementById("salle-type").value = defaultTypeName;
     document.getElementById("salle-statut").value = "Confirmée";
     document.getElementById("salle-moyen-payement").value = "Virement";
     document.getElementById("salle-moyen-info").value = "";
@@ -3211,7 +3552,7 @@ function openSalleModalForDate(dateStr = null) {
     const deleteBtn = document.getElementById("btn-delete-salle");
     if (deleteBtn) deleteBtn.style.display = "none";
 
-    updateSalleTypeColorPreview("Particulier");
+    updateSalleTypeColorPreview(defaultTypeName);
     onSalleTarifOrPayChange();
 
     openModal("modal-salle");
@@ -3233,7 +3574,17 @@ function editSalleReservation(id) {
     document.getElementById("salle-locataire").value = r.locataire || "";
     document.getElementById("salle-telephone").value = r.telephone || "";
     document.getElementById("salle-email").value = r.email || "";
-    document.getElementById("salle-type").value = r.type_reservation || "Particulier";
+    populateSalleTypeDropdowns();
+    const resolvedType = resolveSalleTypeConfig(r.type_reservation);
+    const typeSelectVal = resolvedType ? resolvedType.name : (r.type_reservation || getSalleTypesList()[0]?.name || "");
+    const typeSelectEl = document.getElementById("salle-type");
+    if (typeSelectEl && typeSelectVal && !Array.from(typeSelectEl.options).some(o => o.value === typeSelectVal)) {
+        const extraOpt = document.createElement("option");
+        extraOpt.value = typeSelectVal;
+        extraOpt.textContent = typeSelectVal;
+        typeSelectEl.appendChild(extraOpt);
+    }
+    if (typeSelectEl) typeSelectEl.value = typeSelectVal;
     document.getElementById("salle-statut").value = r.statut || "Confirmée";
     document.getElementById("salle-tarif").value = r.tarif ? Number(r.tarif) : "";
     document.getElementById("salle-caution").value = r.caution ? Number(r.caution) : "";
@@ -3246,7 +3597,7 @@ function editSalleReservation(id) {
     document.getElementById("salle-cheque-encaisse").checked = r.cheque_encaisse !== undefined ? !!r.cheque_encaisse : !!(linkedTx && linkedTx.cheque_encaisse);
     document.getElementById("salle-paye").checked = r.paye !== undefined ? !!r.paye : !!(linkedTx && linkedTx.paye);
 
-    updateSalleTypeColorPreview(r.type_reservation || "Particulier");
+    updateSalleTypeColorPreview(typeSelectVal);
     onSalleTarifOrPayChange();
 
     const deleteBtn = document.getElementById("btn-delete-salle");
@@ -3296,9 +3647,9 @@ async function saveSalleReservation(e) {
         locataire: document.getElementById("salle-locataire").value.trim(),
         telephone: document.getElementById("salle-telephone").value.trim(),
         email: document.getElementById("salle-email").value.trim(),
-        type_reservation: document.getElementById("salle-type").value || "Particulier",
+        type_reservation: document.getElementById("salle-type").value || getSalleTypesList()[0]?.name || "Particulier / Famille",
         statut,
-        couleur: getSalleColorForType(document.getElementById("salle-type").value || "Particulier"),
+        couleur: getSalleColorForType(document.getElementById("salle-type").value || getSalleTypesList()[0]?.name || "Particulier / Famille"),
         tarif,
         caution: Number(document.getElementById("salle-caution").value) || 0,
         commentaire: document.getElementById("salle-commentaire").value.trim(),
@@ -6469,6 +6820,9 @@ function populateSelectOptions(selectedManifId = null) {
             feteExpenseCat.value = val;
         }
     }
+
+    // 6. Populate Salle des Fêtes reservation types dropdowns
+    populateSalleTypeDropdowns();
 }
 
 function updateTransactionCategoriesDropdown() {
@@ -8245,7 +8599,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.30";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.31";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8264,8 +8618,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.30" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.30" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.31" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.31" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -10364,7 +10718,7 @@ function exportFullDatabaseToExcel() {
             r.locataire || "",
             r.telephone || "",
             r.email || "",
-            r.type_reservation || "",
+            getSalleTypeDisplayLabel(r.type_reservation),
             r.statut || "Confirmée",
             getSalleColorForType(r.type_reservation),
             Number(r.tarif) || 0,

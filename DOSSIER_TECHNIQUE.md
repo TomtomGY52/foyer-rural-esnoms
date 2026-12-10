@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.30`** (datée du *6 décembre 2026*).
+- **Version actuelle** : **`v8.31`** (datée du *10 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -267,6 +267,7 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - **Calendrier Annuel sur 12 colonnes mensuelles** (Janvier à Décembre × 31 jours) mettant en évidence les week-ends, la date du jour et les jours non valides.
   - **Codes Couleur Verrouillés par Type (`v8.29`)** : La couleur de chaque réservation est strictement déterminée par son `type_reservation` (`Particulier`, `Association / Foyer`, `Commune / Mairie`, `Mariage / Fête`, `Réunion`, `Autre`) sans modification manuelle possible.
   - **Synchronisation Comptable Automatique (`v8.30`)** : Toute réservation non annulée ayant un `tarif > 0` crée et maintient automatiquement une recette liée (`transaction_id` / `tx-salle-<id>`) dans `public.transactions` sous la catégorie `Location Salle` avec l'ensemble des détails (dates, horaires, type, locataire, téléphone, email, caution, remarques, moyen/statut de paiement et chèque). En cas de mise à `0`, d'annulation ou de suppression, la transaction liée est nettoyée automatiquement.
+  - **En-têtes Figés 2D & Paramétrage Types/Couleurs (`v8.31`)** : La ligne des mois (`Janvier`–`Décembre`) et la colonne des jours (`1`–`31`) sont figées (`position: sticky`) lors du défilement vertical et horizontal, notamment sur mobile. La légende statique a été retirée, et les noms/couleurs des types de réservation sont directement modifiables dans l'onglet `Paramètres` (synchronisés via `settings/app.foyer_salle_types`).
   - **Plages Multi-Jours & Statuts** : Support des réservations sur un ou plusieurs jours (`date_debut` → `date_fin`), horaires optionnels, statut (`Confirmée`, `Option / En attente`, `Annulée`), coordonnées locataire, tarif, caution et remarques.
   - **Persistance Supabase Double Mode** :
     - Mode principal : table PostgreSQL dédiée `public.salle_reservations` (`supabase_salle_reservations.sql`) avec RLS `authenticated` et abonnement Supabase Realtime.

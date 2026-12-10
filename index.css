@@ -1955,57 +1955,25 @@ tr:hover td {
     cursor: pointer;
 }
 
-.salle-legend {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px 18px;
-    padding: 10px 14px;
-    margin-bottom: 16px;
-    background: #f8fafc;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    font-size: 0.8rem;
-    color: var(--text-main);
-}
-
-.salle-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 500;
-}
-
-.salle-legend-dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 3px;
-    display: inline-block;
-    flex-shrink: 0;
-}
-
-.salle-legend-hint {
-    margin-left: auto;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-}
-
 .salle-calendar-wrapper {
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
+    max-height: 72vh;
+    max-height: clamp(420px, 72dvh, 860px);
+    overflow: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
-    contain: paint;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
     background: var(--bg-surface-solid);
+    position: relative;
 }
 
 .salle-annual-table {
     width: 100%;
     min-width: 1140px;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     table-layout: fixed;
     font-size: 0.75rem;
 }
@@ -2017,18 +1985,33 @@ tr:hover td {
 }
 
 .salle-annual-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     background: #f1f5f9;
     color: var(--text-main);
     font-weight: 700;
     font-size: 0.78rem;
     padding: 9px 4px;
     text-align: center;
+    white-space: nowrap;
+    border-bottom: 2px solid #cbd5e1;
+    box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.08);
 }
 
 .salle-annual-table thead th.salle-corner-col {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 30;
     width: 38px;
+    min-width: 38px;
+    max-width: 38px;
     background: #e2e8f0;
     color: var(--text-muted);
+    border-right: 2px solid #cbd5e1;
+    border-bottom: 2px solid #cbd5e1;
+    box-shadow: 2px 2px 5px -1px rgba(15, 23, 42, 0.12);
 }
 
 .salle-month-count {
@@ -2044,13 +2027,20 @@ tr:hover td {
 }
 
 .salle-day-num {
+    position: sticky;
+    left: 0;
+    z-index: 15;
     background: #f8fafc;
     color: var(--text-muted);
     font-weight: 700;
     text-align: center;
     padding: 4px 2px;
     width: 38px;
+    min-width: 38px;
+    max-width: 38px;
     font-size: 0.75rem;
+    border-right: 2px solid #cbd5e1;
+    box-shadow: 2px 0 4px -1px rgba(15, 23, 42, 0.08);
 }
 
 .salle-day-cell {
@@ -2172,6 +2162,30 @@ tr:hover td {
     border: 1px solid rgba(15, 23, 42, 0.12);
 }
 
+.salle-type-color-picker {
+    width: 48px;
+    height: 36px;
+    padding: 2px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.salle-type-color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.salle-type-hex {
+    font-family: monospace;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
 @media (max-width: 768px) {
     .salle-toolbar {
         flex-direction: column;
@@ -2185,9 +2199,17 @@ tr:hover td {
         width: 100%;
         max-width: 100%;
     }
-    .salle-legend-hint {
-        margin-left: 0;
-        width: 100%;
+    .salle-calendar-wrapper {
+        max-height: 70vh;
+        max-height: calc(100dvh - 155px);
+        min-height: 360px;
+    }
+    .salle-annual-table thead th.salle-corner-col,
+    .salle-day-num {
+        width: 34px;
+        min-width: 34px;
+        max-width: 34px;
+        font-size: 0.72rem;
     }
 }
 
