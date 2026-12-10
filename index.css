@@ -2388,7 +2388,288 @@ tr:hover td {
     cursor: not-allowed;
 }
 
+/* ============================================================================
+   SUPABASE QUOTAS & STORAGE MONITOR (SETTINGS)
+   ============================================================================ */
+.quota-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.quota-panel-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.quota-health-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.quota-health-badge.is-ok {
+    background: var(--secondary-glow);
+    color: var(--secondary-hover);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.quota-health-badge.is-warning {
+    background: var(--warning-glow);
+    color: var(--warning-hover);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.quota-health-badge.is-danger {
+    background: var(--danger-glow);
+    color: var(--danger-hover);
+    border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+.quota-health-badge.is-neutral {
+    background: #f1f5f9;
+    color: var(--text-muted);
+    border: 1px solid #cbd5e1;
+}
+
+.quota-mode-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    font-size: 0.84rem;
+    color: var(--text-main);
+    line-height: 1.45;
+}
+
+.quota-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 14px;
+}
+
+.quota-card {
+    background: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: var(--transition);
+}
+
+.quota-card.is-warning {
+    border-color: rgba(245, 158, 11, 0.5);
+    background: rgba(254, 243, 199, 0.25);
+}
+
+.quota-card.is-danger {
+    border-color: rgba(244, 63, 94, 0.55);
+    background: rgba(255, 241, 242, 0.5);
+}
+
+.quota-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.quota-card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--text-main);
+}
+
+.quota-card-title svg {
+    width: 18px;
+    height: 18px;
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.quota-pct-pill {
+    font-family: monospace;
+    font-weight: 700;
+    font-size: 0.8rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.quota-pct-pill.is-ok {
+    background: var(--secondary-glow);
+    color: var(--secondary-hover);
+}
+
+.quota-pct-pill.is-warning {
+    background: var(--warning-glow);
+    color: var(--warning-hover);
+}
+
+.quota-pct-pill.is-danger {
+    background: var(--danger-glow);
+    color: var(--danger-hover);
+}
+
+.quota-card-values {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.quota-card-used {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+}
+
+.quota-card-limit {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.quota-progress-track {
+    width: 100%;
+    height: 9px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.quota-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease, background-color 0.2s ease;
+    min-width: 2px;
+}
+
+.quota-progress-fill.is-ok {
+    background: linear-gradient(90deg, #10b981, #059669);
+}
+
+.quota-progress-fill.is-warning {
+    background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
+.quota-progress-fill.is-danger {
+    background: linear-gradient(90deg, #f43f5e, #dc2626);
+}
+
+.quota-card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+}
+
+.quota-monthly-strip {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.quota-monthly-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.quota-monthly-chip {
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    color: var(--text-main);
+    font-weight: 500;
+}
+
+.quota-tables-details {
+    margin-top: 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.quota-tables-details summary {
+    padding: 11px 14px;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #f8fafc;
+}
+
+.quota-tables-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.quota-tables-details[open] summary {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.quota-table-bar-wrap {
+    width: 90px;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.quota-table-bar-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 999px;
+}
+
 @media (max-width: 768px) {
+    .quota-cards-grid {
+        grid-template-columns: 1fr;
+    }
     .menu-tabs-settings-grid {
         grid-template-columns: 1fr;
     }

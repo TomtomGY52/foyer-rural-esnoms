@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.35">
+    <link rel="stylesheet" href="index.css?v=8.36">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.35">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.35">
-    <link rel="manifest" href="manifest.json?v=8.35">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.35">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.36">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.36">
+    <link rel="manifest" href="manifest.json?v=8.36">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.36">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.35')
+                navigator.serviceWorker.register('sw.js?v=8.36')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.35"></script>
+    <script src="lucide.min.js?v=8.36"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.35" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.36" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.35" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.36" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.35" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.36" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -1200,13 +1200,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.35
+                            v8.36
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
                             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 10 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                📌 <strong>Tarifs Prédéfinis de la Salle des Fêtes (v8.35)</strong> : Ajout d'une grille de tarifs prédéfinis paramétrable dans <em>Paramètres</em> (libellé, montant € et caution € optionnelle, ex. 1 journée = 50 €, 2 jours = 80 €) avec sélecteur rapide dans le formulaire de réservation pour consulter les prix et pré-remplir automatiquement le montant et la caution.
+                                📊 <strong>Suivi des Quotas Supabase dans Paramètres (v8.36)</strong> : Visualisation directe de l'espace occupé sur le plan gratuit Supabase (<em>Base de données / 500 Mo</em>, <em>Stockage fichiers / 1 Go</em>, <em>Utilisateurs actifs / 50 000</em>), détail de la taille par table, seuils d'alerte automatiques (70% / 85%) et assistant SQL en 1 clic pour activer la mesure exacte PostgreSQL.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -1268,6 +1268,93 @@
                             </div>
                         </form>
                     </div>
+                </div>
+
+                <!-- Supabase Quotas & Storage Monitor Panel -->
+                <div class="glass-panel" id="settings-supabase-quotas-panel" style="margin-top: 24px;">
+                    <div class="quota-panel-header">
+                        <div style="display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 240px;">
+                            <div style="background: rgba(16, 185, 129, 0.12); color: #059669; padding: 12px; border-radius: 10px; display: inline-flex; flex-shrink: 0;">
+                                <i data-lucide="hard-drive" style="width: 26px; height: 26px;"></i>
+                            </div>
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <h2 style="margin: 0; font-size: 1.2rem; color: var(--text-main);">Suivi des Quotas Supabase (Plan Gratuit)</h2>
+                                    <span id="quota-health-badge" class="quota-health-badge is-neutral">Chargement...</span>
+                                </div>
+                                <p id="quota-panel-subtitle" style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.88rem; line-height: 1.5;">
+                                    Surveillez l'espace occupé en base de données et dans le stockage de fichiers pour savoir quand archiver ou libérer de la place sans ouvrir Supabase.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="quota-panel-actions">
+                            <button type="button" id="btn-refresh-quotas" class="btn btn-secondary btn-sm" onclick="fetchSupabaseQuotaUsage(true)" title="Actualiser la mesure des quotas Supabase">
+                                <i data-lucide="refresh-cw"></i> Actualiser
+                            </button>
+                            <button type="button" id="btn-quota-sql-setup" class="btn btn-secondary btn-sm" onclick="openQuotaSqlModal()" title="Afficher le script SQL pour la mesure exacte PostgreSQL">
+                                <i data-lucide="code-2"></i> Script SQL
+                            </button>
+                            <a id="link-supabase-billing-usage" href="https://supabase.com/dashboard/projects" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="text-decoration: none;" title="Ouvrir la page Usage dans Supabase Dashboard">
+                                <i data-lucide="external-link"></i> Supabase Usage
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Mode notice shown only if SQL RPC is not yet installed -->
+                    <div id="quota-mode-banner" class="quota-mode-banner" style="display: none;">
+                        <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 220px;">
+                            <i data-lucide="info" style="width: 18px; height: 18px; color: #d97706; flex-shrink: 0; margin-top: 2px;"></i>
+                            <div>
+                                <strong>Mode estimation actif</strong> — Pour afficher la taille <strong>exacte</strong> PostgreSQL (ex. <code>29 / 500 Mo</code>) et les utilisateurs actifs du mois directement ici, exécutez une seule fois la petite fonction SQL dans Supabase.
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openQuotaSqlModal()">
+                            <i data-lucide="sparkles"></i> Activer la mesure exacte (SQL)
+                        </button>
+                    </div>
+
+                    <!-- 3 Core Quota Gauges -->
+                    <div id="quota-cards-grid" class="quota-cards-grid">
+                        <!-- Dynamically rendered by renderSupabaseQuotaPanel() -->
+                    </div>
+
+                    <!-- Monthly Network & Logs Quotas Info Strip -->
+                    <div class="quota-monthly-strip">
+                        <div>
+                            <strong style="color: var(--text-main);">Quotas mensuels automatiques</strong> (remis à zéro à chaque cycle, sans nettoyage nécessaire) :
+                        </div>
+                        <div class="quota-monthly-chips">
+                            <span class="quota-monthly-chip">Egress : 5 Go / mois</span>
+                            <span class="quota-monthly-chip">Log Ingestion : 1 Go / mois</span>
+                            <span class="quota-monthly-chip">Log Query : 100 Go / mois</span>
+                        </div>
+                    </div>
+
+                    <!-- Per-Table Space Breakdown -->
+                    <details class="quota-tables-details" id="quota-tables-details">
+                        <summary>
+                            <span style="display: inline-flex; align-items: center; gap: 8px;">
+                                <i data-lucide="table-2" style="width: 16px; height: 16px; color: var(--primary);"></i>
+                                Détail de l'espace par table (pour savoir où libérer de la place)
+                            </span>
+                            <span id="quota-tables-summary-meta" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 500;">Afficher</span>
+                        </summary>
+                        <div class="table-responsive" style="max-height: 290px; overflow-y: auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Table / Données</th>
+                                        <th style="width: 110px; text-align: right;">Lignes</th>
+                                        <th style="width: 120px; text-align: right;">Espace</th>
+                                        <th style="width: 120px; text-align: center;">Part</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="quota-tables-tbody">
+                                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Chargement...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
                 </div>
 
                 <!-- Menu Tabs Visibility Panel -->
@@ -3035,9 +3122,32 @@
         </div>
     </div>
 
+    <!-- MODAL: SQL SUPABASE POUR SUIVI EXACT DES QUOTAS -->
+    <div id="modal-quota-sql" class="modal-overlay">
+        <div class="modal-content" style="max-width: 720px;">
+            <div class="modal-header">
+                <h2>Script SQL Supabase — Mesure exacte des Quotas</h2>
+                <button type="button" class="modal-close" onclick="closeModal('modal-quota-sql')">&times;</button>
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
+                Copiez ce script et exécutez-le <strong>une seule fois</strong> dans <strong>Supabase Dashboard &rarr; SQL Editor</strong> pour créer la fonction sécurisée en lecture seule <code>public.get_supabase_quota_usage()</code>. L'application affichera ensuite exactement la taille PostgreSQL (<code>/ 500 Mo</code>), le stockage fichiers (<code>/ 1 Go</code>) et les utilisateurs actifs du mois (<code>/ 50 000</code>).
+            </p>
+            <textarea id="quota-sql-preview" readonly rows="15" style="width: 100%; font-family: monospace; font-size: 0.8rem; background: #0f172a; color: #e2e8f0; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; line-height: 1.45;"></textarea>
+            <div class="modal-footer" style="margin-top: 16px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('modal-quota-sql')">Fermer</button>
+                <button type="button" class="btn btn-secondary" onclick="copyQuotaSqlToClipboard()">
+                    <i data-lucide="copy"></i> Copier le SQL
+                </button>
+                <button type="button" class="btn btn-primary" onclick="verifyQuotaSqlAndRefresh()">
+                    <i data-lucide="check"></i> Vérifier &amp; Actualiser
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.35"></script>
+    <script src="app.js?v=8.36"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.35";
+const APP_VERSION = "8.36";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -863,7 +863,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.35";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.36";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -915,6 +915,13 @@ function startSupabaseSync() {
 
     // 3. Synchronisation dédiée Salle des Fêtes (table salle_reservations + fallback settings)
     startSalleReservationsSync();
+
+    // 4. Chargement en arrière-plan des quotas Supabase (pour Paramètres & alertes Tableau de bord)
+    setTimeout(() => {
+        if (typeof fetchSupabaseQuotaUsage === "function") {
+            fetchSupabaseQuotaUsage(false);
+        }
+    }, 1500);
 }
 
 // --- Supabase Database Mode Connection ---
@@ -1547,6 +1554,10 @@ function setupNavigation() {
             } else if (tabId === "fete-rurale") {
                 const standsGrid = document.getElementById("fete-stands-grid");
                 if (!standsGrid || standsGrid.children.length === 0) renderFeteRurale();
+            } else if (tabId === "settings") {
+                if (typeof fetchSupabaseQuotaUsage === "function") {
+                    fetchSupabaseQuotaUsage(false);
+                }
             }
             
             safeCreateIcons();
@@ -1834,6 +1845,33 @@ function renderDashboardAlerts(lowStocks, activeMembers) {
                 <button class="btn btn-secondary btn-icon-only" onclick="document.querySelector('[data-tab=comptabilite]').click();"><i data-lucide="chevron-right"></i></button>
             </div>
         `;
+    }
+
+    // Supabase quota alert if DB or Storage exceeds 75% (admin only)
+    if (!STATE.currentUserProfile && typeof QUOTA_STATE !== "undefined" && QUOTA_STATE && QUOTA_STATE.data) {
+        const dbPct = (Number(QUOTA_STATE.data.db_bytes || 0) / SUPABASE_FREE_QUOTAS.dbBytes) * 100;
+        const stPct = (Number(QUOTA_STATE.data.storage_bytes || 0) / SUPABASE_FREE_QUOTAS.storageBytes) * 100;
+        if (dbPct >= 75 || stPct >= 75) {
+            const isCritical = dbPct >= 85 || stPct >= 85;
+            const bg = isCritical ? "rgba(239, 68, 68, 0.1)" : "rgba(245, 158, 11, 0.1)";
+            const border = isCritical ? "rgba(239, 68, 68, 0.25)" : "rgba(245, 158, 11, 0.25)";
+            const iconColor = isCritical ? "var(--danger)" : "var(--warning)";
+            const details = [];
+            if (dbPct >= 75) details.push(`Base de données : ${Math.round(dbPct)}% (${formatBytesFR(QUOTA_STATE.data.db_bytes)} / 500 Mo)`);
+            if (stPct >= 75) details.push(`Stockage fichiers : ${Math.round(stPct)}% (${formatBytesFR(QUOTA_STATE.data.storage_bytes)} / 1 Go)`);
+            alertsHtml += `
+                <div style="background: ${bg}; border: 1px solid ${border}; border-radius: var(--border-radius); padding: 14px; display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <i data-lucide="hard-drive" style="color: ${iconColor};"></i>
+                        <div>
+                            <div style="font-weight: 600;">${isCritical ? "Quota Supabase critique — libérer de la place" : "Quota Supabase à surveiller"}</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">${details.join(" • ")}</div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary btn-icon-only" onclick="document.querySelector('[data-tab=settings]').click();"><i data-lucide="chevron-right"></i></button>
+                </div>
+            `;
+        }
     }
 
     if (!alertsHtml) {
@@ -8884,7 +8922,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.35";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.36";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -8903,8 +8941,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.35" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.35" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.36" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.36" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -8989,7 +9027,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.35";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.36";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
@@ -9223,6 +9261,557 @@ function applyDashboardLinkedCardsVisibility(profile) {
         const hiddenByProfile = !!(profile && isCloudDb() && getPermForTab(profile, linkedTab) === "masqué");
         card.style.display = (hiddenGlobally || hiddenByProfile) ? "none" : "";
     });
+}
+
+// ============================================================================
+// --- SUPABASE QUOTAS & STORAGE MONITOR (PLAN GRATUIT) ---
+// ============================================================================
+const SUPABASE_FREE_QUOTAS = {
+    dbBytes: 500 * 1024 * 1024,       // 500 Mo
+    storageBytes: 1024 * 1024 * 1024, // 1 Go
+    mau: 50000                        // 50 000 utilisateurs actifs / mois
+};
+
+const QUOTA_TABLE_LABELS = {
+    transactions: "Transactions (Comptabilité)",
+    adherents: "Adhérents",
+    salle_reservations: "Salle des Fêtes",
+    manifestations: "Manifestations",
+    fete_rurale_expenses: "Dépenses Manifestations / Fête",
+    fete_rurale_receipts: "Recettes Manifestations / Fête",
+    fete_rurale_stands: "Stands Manifestations",
+    fete_rurale_partners: "Partenaires Manifestations",
+    produits: "Boissons & Réserve",
+    investissements: "Investissements",
+    reservations: "Réservations Tennis",
+    notes: "Réunions & Notes",
+    categories: "Catégories Comptables",
+    profiles: "Profils Utilisateurs",
+    settings: "Paramètres Application",
+    evolution_notes: "Notes d'Évolution",
+    shared_equipments: "Matériel Partagé",
+    partner_associations: "Associations Partenaires"
+};
+
+const QUOTA_SQL_SCRIPT = `-- ============================================================================
+-- Fonction RPC Supabase : Suivi exact des Quotas (Plan Gratuit)
+-- À exécuter une seule fois dans Supabase Dashboard -> SQL Editor
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.get_supabase_quota_usage()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_catalog
+AS $$
+DECLARE
+    v_db_bytes bigint := 0;
+    v_public_bytes bigint := 0;
+    v_storage_bytes bigint := 0;
+    v_storage_files bigint := 0;
+    v_total_users bigint := 0;
+    v_monthly_active_users bigint := 0;
+    v_tables jsonb := '[]'::jsonb;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentification requise';
+    END IF;
+
+    SELECT pg_database_size(current_database()) INTO v_db_bytes;
+
+    SELECT
+        COALESCE(SUM(pg_total_relation_size(c.oid)), 0),
+        COALESCE(
+            jsonb_agg(
+                jsonb_build_object(
+                    'table', c.relname,
+                    'bytes', pg_total_relation_size(c.oid),
+                    'rows', COALESCE(s.n_live_tup, 0)
+                )
+                ORDER BY pg_total_relation_size(c.oid) DESC
+            ),
+            '[]'::jsonb
+        )
+    INTO v_public_bytes, v_tables
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+    WHERE n.nspname = 'public'
+      AND c.relkind = 'r';
+
+    BEGIN
+        SELECT
+            COALESCE(SUM(
+                CASE
+                    WHEN (metadata->>'size') ~ '^[0-9]+$' THEN (metadata->>'size')::bigint
+                    ELSE 0
+                END
+            ), 0),
+            COUNT(*)
+        INTO v_storage_bytes, v_storage_files
+        FROM storage.objects;
+    EXCEPTION WHEN OTHERS THEN
+        v_storage_bytes := 0;
+        v_storage_files := 0;
+    END;
+
+    BEGIN
+        SELECT
+            COUNT(*),
+            COUNT(*) FILTER (WHERE last_sign_in_at >= date_trunc('month', now()))
+        INTO v_total_users, v_monthly_active_users
+        FROM auth.users;
+    EXCEPTION WHEN OTHERS THEN
+        v_total_users := 0;
+        v_monthly_active_users := 0;
+    END;
+
+    RETURN jsonb_build_object(
+        'db_bytes', v_db_bytes,
+        'public_bytes', v_public_bytes,
+        'storage_bytes', v_storage_bytes,
+        'storage_files', v_storage_files,
+        'total_users', v_total_users,
+        'monthly_active_users', v_monthly_active_users,
+        'tables', v_tables,
+        'measured_at', now()
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_supabase_quota_usage() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_supabase_quota_usage() TO authenticated;`;
+
+const QUOTA_STATE = {
+    loading: false,
+    mode: "idle", // "exact" | "estimate" | "local" | "idle"
+    lastFetchedAt: null,
+    data: null,
+    error: null
+};
+
+function formatBytesFR(bytes) {
+    const val = Math.max(0, Number(bytes) || 0);
+    if (val >= 1024 * 1024 * 1024) {
+        return (val / (1024 * 1024 * 1024)).toFixed(2).replace(".", ",") + " Go";
+    }
+    if (val >= 1024 * 1024) {
+        const mb = val / (1024 * 1024);
+        return (mb >= 100 ? mb.toFixed(0) : mb.toFixed(1)).replace(".", ",") + " Mo";
+    }
+    if (val >= 1024) {
+        return (val / 1024).toFixed(1).replace(".", ",") + " Ko";
+    }
+    return Math.round(val) + " o";
+}
+
+function getQuotaSeverity(pct) {
+    if (pct >= 85) return "danger";
+    if (pct >= 70) return "warning";
+    return "ok";
+}
+
+function escapeQuotaHtml(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+async function listSupabaseBucketUsage(bucketName = "foyer-rural") {
+    if (!window.supabaseClient || !window.supabaseClient.storage) {
+        return { bytes: 0, files: 0, ok: false };
+    }
+    const visited = new Set();
+    let totalBytes = 0;
+    let totalFiles = 0;
+
+    async function scanFolder(path, depth) {
+        if (depth > 3 || visited.has(path)) return;
+        visited.add(path);
+        const { data, error } = await window.supabaseClient.storage
+            .from(bucketName)
+            .list(path, { limit: 1000 });
+        if (error || !Array.isArray(data)) return;
+        for (const entry of data) {
+            if (!entry || !entry.name || entry.name === ".emptyFolderPlaceholder") continue;
+            if (entry.id === null) {
+                const nextPath = path ? `${path}/${entry.name}` : entry.name;
+                await scanFolder(nextPath, depth + 1);
+            } else {
+                totalFiles += 1;
+                const sz = Number(entry.metadata && entry.metadata.size);
+                if (Number.isFinite(sz) && sz > 0) totalBytes += sz;
+            }
+        }
+    }
+
+    try {
+        await scanFolder("", 0);
+        await scanFolder("uploads", 1);
+        await scanFolder("logo", 1);
+        return { bytes: totalBytes, files: totalFiles, ok: true };
+    } catch (err) {
+        console.warn("Erreur lecture stockage Supabase:", err);
+        return { bytes: 0, files: 0, ok: false };
+    }
+}
+
+async function computeFallbackQuotaEstimate() {
+    const collectionsMap = [
+        ["transactions", "transactions"],
+        ["adherents", "adherents"],
+        ["salle_reservations", "salleReservations"],
+        ["manifestations", "manifestations"],
+        ["fete_rurale_expenses", "feteRuraleExpenses"],
+        ["fete_rurale_receipts", "feteRuraleReceipts"],
+        ["fete_rurale_stands", "feteRuraleStands"],
+        ["fete_rurale_partners", "feteRuralePartners"],
+        ["produits", "produits"],
+        ["investissements", "investissements"],
+        ["reservations", "reservations"],
+        ["notes", "notes"],
+        ["categories", "categories"],
+        ["profiles", "profiles"],
+        ["evolution_notes", "evolutionNotes"],
+        ["shared_equipments", "sharedEquipments"],
+        ["partner_associations", "partnerAssociations"]
+    ];
+
+    const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+    let publicBytes = 0;
+    const tables = [];
+
+    collectionsMap.forEach(([tableName, stateKey]) => {
+        const list = Array.isArray(STATE[stateKey]) ? STATE[stateKey] : [];
+        let bytes = 0;
+        try {
+            const json = JSON.stringify(list);
+            bytes = encoder ? encoder.encode(json).length : json.length;
+        } catch (e) {
+            bytes = 0;
+        }
+        publicBytes += bytes;
+        tables.push({ table: tableName, bytes, rows: list.length });
+    });
+
+    tables.sort((a, b) => b.bytes - a.bytes);
+
+    let storageInfo = { bytes: 0, files: 0, ok: false };
+    if (dbMode === "supabase" && window.supabaseClient) {
+        storageInfo = await listSupabaseBucketUsage("foyer-rural");
+    }
+
+    const profilesCount = Array.isArray(STATE.profiles) ? STATE.profiles.length : 0;
+    const totalUsers = profilesCount + 1; // + administrateur maître
+
+    return {
+        db_bytes: publicBytes,
+        public_bytes: publicBytes,
+        storage_bytes: storageInfo.bytes,
+        storage_files: storageInfo.files,
+        total_users: totalUsers,
+        monthly_active_users: totalUsers,
+        tables,
+        measured_at: new Date().toISOString()
+    };
+}
+
+async function fetchSupabaseQuotaUsage(force = false) {
+    if (QUOTA_STATE.loading) return;
+    const now = Date.now();
+    if (!force && QUOTA_STATE.lastFetchedAt && (now - QUOTA_STATE.lastFetchedAt) < 60000 && QUOTA_STATE.data) {
+        renderSupabaseQuotaPanel();
+        return;
+    }
+
+    QUOTA_STATE.loading = true;
+    QUOTA_STATE.error = null;
+    const refreshBtn = document.getElementById("btn-refresh-quotas");
+    if (refreshBtn) {
+        refreshBtn.disabled = true;
+    }
+
+    try {
+        if (dbMode === "supabase" && window.supabaseClient && getCurrentUser()) {
+            const { data, error } = await window.supabaseClient.rpc("get_supabase_quota_usage");
+            if (!error && data && typeof data === "object") {
+                QUOTA_STATE.mode = "exact";
+                QUOTA_STATE.data = data;
+                QUOTA_STATE.lastFetchedAt = Date.now();
+            } else {
+                const fallback = await computeFallbackQuotaEstimate();
+                QUOTA_STATE.mode = "estimate";
+                QUOTA_STATE.data = fallback;
+                QUOTA_STATE.lastFetchedAt = Date.now();
+            }
+        } else {
+            const fallback = await computeFallbackQuotaEstimate();
+            QUOTA_STATE.mode = "local";
+            QUOTA_STATE.data = fallback;
+            QUOTA_STATE.lastFetchedAt = Date.now();
+        }
+    } catch (err) {
+        console.warn("Quota fetch fallback:", err);
+        QUOTA_STATE.mode = dbMode === "supabase" ? "estimate" : "local";
+        QUOTA_STATE.data = await computeFallbackQuotaEstimate();
+        QUOTA_STATE.lastFetchedAt = Date.now();
+    } finally {
+        QUOTA_STATE.loading = false;
+        if (refreshBtn) {
+            refreshBtn.disabled = false;
+        }
+        renderSupabaseQuotaPanel();
+        if (typeof renderDashboard === "function") {
+            renderDashboard();
+        }
+    }
+}
+
+function renderSupabaseQuotaPanel() {
+    const cardsGrid = document.getElementById("quota-cards-grid");
+    const healthBadge = document.getElementById("quota-health-badge");
+    const modeBanner = document.getElementById("quota-mode-banner");
+    const subtitleEl = document.getElementById("quota-panel-subtitle");
+    const tablesTbody = document.getElementById("quota-tables-tbody");
+    const tablesMeta = document.getElementById("quota-tables-summary-meta");
+    const billingLink = document.getElementById("link-supabase-billing-usage");
+
+    if (billingLink) {
+        const ref = (STATE.supabaseConfig && STATE.supabaseConfig.projectRef) || "";
+        billingLink.href = ref
+            ? `https://supabase.com/dashboard/project/${encodeURIComponent(ref)}/settings/billing/usage`
+            : "https://supabase.com/dashboard/projects";
+    }
+
+    if (!cardsGrid) return;
+
+    const data = QUOTA_STATE.data;
+    if (!data) {
+        cardsGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 18px; color: var(--text-muted); font-size: 0.88rem;">Cliquez sur <strong>Actualiser</strong> pour charger l'état des quotas Supabase.</div>`;
+        if (healthBadge) {
+            healthBadge.className = "quota-health-badge is-neutral";
+            healthBadge.textContent = "En attente";
+        }
+        return;
+    }
+
+    const isExact = QUOTA_STATE.mode === "exact";
+    const isEstimate = QUOTA_STATE.mode === "estimate";
+
+    if (modeBanner) {
+        modeBanner.style.display = isEstimate ? "flex" : "none";
+    }
+
+    const dbBytes = Number(data.db_bytes || 0);
+    const publicBytes = Number(data.public_bytes || 0);
+    const storageBytes = Number(data.storage_bytes || 0);
+    const storageFiles = Number(data.storage_files || 0);
+    const mau = Number(data.monthly_active_users || 0);
+    const totalUsers = Number(data.total_users || 0);
+
+    const dbPct = Math.min(100, (dbBytes / SUPABASE_FREE_QUOTAS.dbBytes) * 100);
+    const storagePct = Math.min(100, (storageBytes / SUPABASE_FREE_QUOTAS.storageBytes) * 100);
+    const mauPct = Math.min(100, (mau / SUPABASE_FREE_QUOTAS.mau) * 100);
+
+    const dbSev = getQuotaSeverity(dbPct);
+    const storageSev = getQuotaSeverity(storagePct);
+    const mauSev = getQuotaSeverity(mauPct);
+
+    const worstPct = Math.max(dbPct, storagePct, mauPct);
+    const overallSev = getQuotaSeverity(worstPct);
+
+    if (healthBadge) {
+        if (overallSev === "danger") {
+            healthBadge.className = "quota-health-badge is-danger";
+            healthBadge.textContent = "🚨 Action requise : libérer de la place";
+        } else if (overallSev === "warning") {
+            healthBadge.className = "quota-health-badge is-warning";
+            healthBadge.textContent = "⚠️ Espace à surveiller";
+        } else if (isExact) {
+            healthBadge.className = "quota-health-badge is-ok";
+            healthBadge.textContent = "✓ Mesure exacte • Quotas OK";
+        } else if (isEstimate) {
+            healthBadge.className = "quota-health-badge is-warning";
+            healthBadge.textContent = "Estimation locale (SQL non activé)";
+        } else {
+            healthBadge.className = "quota-health-badge is-neutral";
+            healthBadge.textContent = "Mode Local";
+        }
+    }
+
+    if (subtitleEl) {
+        const timeStr = QUOTA_STATE.lastFetchedAt
+            ? new Date(QUOTA_STATE.lastFetchedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+            : "";
+        if (isExact) {
+            subtitleEl.innerHTML = `Mesure réelle PostgreSQL &amp; Storage Supabase synchronisée à <strong>${timeStr}</strong>. Alerte automatique dès <strong>70%</strong> (attention) et <strong>85%</strong> (libérer de la place).`;
+        } else if (isEstimate) {
+            subtitleEl.innerHTML = `Estimation basée sur vos données chargées (hors ~25–30 Mo de base système PostgreSQL). Activez le script SQL en 1 clic pour la mesure exacte Supabase.`;
+        } else {
+            subtitleEl.innerHTML = `Application en mode local. Connectez Supabase Cloud pour suivre vos quotas en ligne.`;
+        }
+    }
+
+    const dbRemaining = Math.max(0, SUPABASE_FREE_QUOTAS.dbBytes - dbBytes);
+    const storageRemaining = Math.max(0, SUPABASE_FREE_QUOTAS.storageBytes - storageBytes);
+
+    const dbAdvice = dbSev === "danger"
+        ? "Critique : archiver & nettoyer d'anciens exercices"
+        : dbSev === "warning"
+            ? "À surveiller : préparer un archivage Excel"
+            : isExact
+                ? `${formatBytesFR(dbRemaining)} libres (dont ${formatBytesFR(publicBytes)} vos données)`
+                : `Données JSON uniquement (hors système PostgreSQL)`;
+
+    const storageAdvice = storageSev === "danger"
+        ? "Critique : supprimer des pièces jointes lourdes"
+        : storageSev === "warning"
+            ? "À surveiller : compresser ou trier les justificatifs"
+            : `${formatBytesFR(storageRemaining)} libres • ${storageFiles} fichier${storageFiles > 1 ? "s" : ""}`;
+
+    const mauAdvice = isExact
+        ? `${totalUsers} compte${totalUsers > 1 ? "s" : ""} enregistré${totalUsers > 1 ? "s" : ""} au total`
+        : `${totalUsers} profil${totalUsers > 1 ? "s" : ""} configuré${totalUsers > 1 ? "s" : ""}`;
+
+    const fmtPct = (p) => (p > 0 && p < 0.1 ? "< 0,1%" : `${p.toFixed(1).replace(".", ",")}%`);
+
+    cardsGrid.innerHTML = `
+        <div class="quota-card is-${dbSev}">
+            <div class="quota-card-top">
+                <div class="quota-card-title">
+                    <i data-lucide="database"></i>
+                    <span>Base de données</span>
+                </div>
+                <span class="quota-pct-pill is-${dbSev}">${fmtPct(dbPct)}</span>
+            </div>
+            <div class="quota-card-values">
+                <span class="quota-card-used">${isEstimate ? "~ " : ""}${formatBytesFR(dbBytes)}</span>
+                <span class="quota-card-limit">/ 500 Mo</span>
+            </div>
+            <div class="quota-progress-track" role="progressbar" aria-valuenow="${Math.round(dbPct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Utilisation base de données">
+                <div class="quota-progress-fill is-${dbSev}" style="width: ${Math.max(dbPct, dbBytes > 0 ? 1.5 : 0).toFixed(2)}%;"></div>
+            </div>
+            <div class="quota-card-meta">
+                <span>${dbAdvice}</span>
+            </div>
+        </div>
+
+        <div class="quota-card is-${storageSev}">
+            <div class="quota-card-top">
+                <div class="quota-card-title">
+                    <i data-lucide="folder-archive"></i>
+                    <span>Stockage fichiers</span>
+                </div>
+                <span class="quota-pct-pill is-${storageSev}">${fmtPct(storagePct)}</span>
+            </div>
+            <div class="quota-card-values">
+                <span class="quota-card-used">${formatBytesFR(storageBytes)}</span>
+                <span class="quota-card-limit">/ 1 Go</span>
+            </div>
+            <div class="quota-progress-track" role="progressbar" aria-valuenow="${Math.round(storagePct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Utilisation stockage fichiers">
+                <div class="quota-progress-fill is-${storageSev}" style="width: ${Math.max(storagePct, storageBytes > 0 ? 1.5 : 0).toFixed(2)}%;"></div>
+            </div>
+            <div class="quota-card-meta">
+                <span>${storageAdvice}</span>
+            </div>
+        </div>
+
+        <div class="quota-card is-${mauSev}">
+            <div class="quota-card-top">
+                <div class="quota-card-title">
+                    <i data-lucide="users"></i>
+                    <span>Utilisateurs actifs (mois)</span>
+                </div>
+                <span class="quota-pct-pill is-${mauSev}">${fmtPct(mauPct)}</span>
+            </div>
+            <div class="quota-card-values">
+                <span class="quota-card-used">${mau.toLocaleString("fr-FR")}</span>
+                <span class="quota-card-limit">/ 50 000</span>
+            </div>
+            <div class="quota-progress-track" role="progressbar" aria-valuenow="${Math.round(mauPct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Utilisateurs actifs mensuels">
+                <div class="quota-progress-fill is-${mauSev}" style="width: ${Math.max(mauPct, mau > 0 ? 1.5 : 0).toFixed(2)}%;"></div>
+            </div>
+            <div class="quota-card-meta">
+                <span>${mauAdvice}</span>
+            </div>
+        </div>
+    `;
+
+    // Render per-table breakdown
+    if (tablesTbody) {
+        const tables = Array.isArray(data.tables) ? data.tables : [];
+        const totalPublic = tables.reduce((acc, t) => acc + (Number(t.bytes) || 0), 0);
+        if (tablesMeta) {
+            tablesMeta.textContent = `${tables.length} table${tables.length > 1 ? "s" : ""} • ${formatBytesFR(totalPublic)}`;
+        }
+        if (tables.length === 0) {
+            tablesTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Aucune donnée de table disponible</td></tr>`;
+        } else {
+            let rowsHtml = "";
+            tables.forEach(t => {
+                const tblName = String(t.table || "");
+                const label = QUOTA_TABLE_LABELS[tblName] || tblName;
+                const b = Number(t.bytes) || 0;
+                const r = Number(t.rows) || 0;
+                const share = totalPublic > 0 ? (b / totalPublic) * 100 : 0;
+                rowsHtml += `
+                    <tr>
+                        <td>
+                            <div style="font-weight: 600; color: var(--text-main);">${escapeQuotaHtml(label)}</div>
+                            <div style="font-size: 0.72rem; font-family: monospace; color: var(--text-muted);">${escapeQuotaHtml(tblName)}</div>
+                        </td>
+                        <td style="text-align: right; font-variant-numeric: tabular-nums;">${r.toLocaleString("fr-FR")}</td>
+                        <td style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;">${formatBytesFR(b)}</td>
+                        <td style="text-align: center;">
+                            <div class="quota-table-bar-wrap" title="${share.toFixed(1)}%">
+                                <div class="quota-table-bar-fill" style="width: ${Math.min(100, Math.max(share, b > 0 ? 2 : 0)).toFixed(1)}%;"></div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            tablesTbody.innerHTML = rowsHtml;
+        }
+    }
+
+    safeCreateIcons();
+}
+
+function openQuotaSqlModal() {
+    const textarea = document.getElementById("quota-sql-preview");
+    if (textarea) textarea.value = QUOTA_SQL_SCRIPT;
+    openModal("modal-quota-sql");
+    safeCreateIcons();
+}
+
+async function copyQuotaSqlToClipboard() {
+    try {
+        await navigator.clipboard.writeText(QUOTA_SQL_SCRIPT);
+        alert("Script SQL copié dans le presse-papiers !");
+    } catch (e) {
+        const textarea = document.getElementById("quota-sql-preview");
+        if (textarea) {
+            textarea.select();
+            document.execCommand("copy");
+            alert("Script SQL copié !");
+        }
+    }
+}
+
+async function verifyQuotaSqlAndRefresh() {
+    if (dbMode !== "supabase" || !window.supabaseClient) {
+        alert("Supabase n'est pas connecté.");
+        return;
+    }
+    await fetchSupabaseQuotaUsage(true);
+    if (QUOTA_STATE.mode === "exact") {
+        closeModal("modal-quota-sql");
+        alert("Fonction SQL détectée ! Les quotas exacts PostgreSQL et Storage sont maintenant actifs.");
+    } else {
+        alert("La fonction `public.get_supabase_quota_usage()` n'a pas encore été détectée. Exécutez le script dans Supabase SQL Editor puis réessayez.");
+    }
 }
 
 function hasWritePermission(tabId) {
