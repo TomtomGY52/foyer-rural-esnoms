@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.39">
+    <link rel="stylesheet" href="index.css?v=8.40">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.39">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.39">
-    <link rel="manifest" href="manifest.json?v=8.39">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.39">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.40">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.40">
+    <link rel="manifest" href="manifest.json?v=8.40">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.40">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.39')
+                navigator.serviceWorker.register('sw.js?v=8.40')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.39"></script>
+    <script src="lucide.min.js?v=8.40"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.39" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.40" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.39" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.40" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.39" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.40" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -165,8 +165,8 @@
                         <p>Voici un aperçu de l'état du Foyer Rural aujourd'hui.</p>
                     </div>
                     <div class="header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                        <button type="button" class="btn btn-secondary" onclick="exportFullDatabaseToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter toutes les données réelles actuelles (Excel .xlsx)">
-                            <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
+                        <button type="button" class="btn btn-primary" onclick="openSalleModalForDate()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Enregistrer une nouvelle réservation de la Salle des Fêtes">
+                            <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i> Réserver la Salle
                         </button>
                         <button type="button" class="btn btn-success" onclick="openNewTransactionModal('Recette')" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Ajouter une Recette (+)">
                             <i data-lucide="plus" style="width: 16px; height: 16px;"></i> Recette
@@ -346,7 +346,7 @@
                         <p>Vision annuelle sur 12 colonnes mensuelles avec code couleur des réservations et synchronisation Supabase.</p>
                     </div>
                     <div class="header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                        <button type="button" class="btn btn-secondary" onclick="exportFullDatabaseToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter toutes les données réelles actuelles (Excel .xlsx)">
+                        <button type="button" class="btn btn-secondary" onclick="exportCurrentTabToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter uniquement les données de cet onglet (Excel .xlsx)">
                             <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
                         </button>
                         <button type="button" class="btn btn-primary" onclick="openSalleModalForDate()">
@@ -492,7 +492,7 @@
                         <p>Suivez les recettes, les dépenses, éditez des factures et analysez les bilans annuels.</p>
                     </div>
                     <div class="header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                        <button type="button" class="btn btn-secondary" onclick="exportFullDatabaseToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter toutes les données réelles actuelles (Excel .xlsx)">
+                        <button type="button" class="btn btn-secondary" onclick="exportCurrentTabToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter uniquement les données de cet onglet (Excel .xlsx)">
                             <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
                         </button>
                         <button type="button" class="btn btn-success" onclick="openNewTransactionModal('Recette')" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Ajouter une Recette (+)">
@@ -586,7 +586,7 @@
                         <p>Analysez les recettes, les dépenses et la rentabilité globale de l'exercice.</p>
                     </div>
                     <div class="header-actions">
-                        <button type="button" class="btn btn-secondary" onclick="exportFullDatabaseToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter toutes les données réelles actuelles (Excel .xlsx)">
+                        <button type="button" class="btn btn-secondary" onclick="exportCurrentTabToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter uniquement les données de cet onglet (Excel .xlsx)">
                             <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
                         </button>
                     </div>
@@ -788,7 +788,7 @@
                         <p>Créez des événements et suivez le budget et la rentabilité analytique de chacun d'eux.</p>
                     </div>
                     <div class="header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                        <button type="button" class="btn btn-secondary" onclick="exportFullDatabaseToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter toutes les données réelles actuelles (Excel .xlsx)">
+                        <button type="button" class="btn btn-secondary" onclick="exportCurrentTabToExcel()" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter uniquement les données de cet onglet (Excel .xlsx)">
                             <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
                         </button>
                         <button class="btn btn-primary" onclick="openModal('modal-manifestation')">
@@ -1263,13 +1263,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.39
+                            v8.40
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
-                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 10 décembre 2026</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 11 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                🔥 <strong>Recettes Salle au Total &amp; Catégorie « Chauffage Salle des Fêtes » (v8.39)</strong> : Simplification du suivi comptable : les recettes <em>Location Salle</em> enregistrent désormais le montant total encaissé (Location + Chauffage), et la nouvelle catégorie de dépense <em>Chauffage Salle des Fêtes</em> comptabilise normalement les chèques reversés à la Mairie dans la Comptabilité et le Bilan annuel (le suivi du reste à reverser reste affiché à titre indicatif dans le Bilan).
+                                📊 <strong>Export Excel ciblé par onglet &amp; Raccourci Salle (v8.40)</strong> : Le bouton <em>Export Excel (.xlsx)</em> des onglets (<em>Salle des Fêtes</em>, <em>Comptabilité</em>, <em>Bilan Financier</em>, <em>Manifestations</em>) exporte désormais uniquement les données de l'onglet affiché ; seul l'export des <em>Paramètres</em> génère le classeur complet multi-onglets. Sur le <em>Tableau de bord</em>, le bouton d'export a été remplacé par un raccourci direct <strong>Réserver la Salle</strong>.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -3290,6 +3290,6 @@
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.39"></script>
+    <script src="app.js?v=8.40"></script>
 </body>
 </html>

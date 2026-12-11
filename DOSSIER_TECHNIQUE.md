@@ -9,7 +9,7 @@
 
 - **Nom de l'application** : Foyer Rural d'Esnoms au Val
 - **Objet** : Application web complète de gestion associative (adhérents, comptabilité générale, bilans annuels, gestion analytique des manifestations/fêtes, réservations tennis, stocks buvette/réserve, investissements, équipements partagés).
-- **Version actuelle** : **`v8.39`** (datée du *10 décembre 2026*).
+- **Version actuelle** : **`v8.40`** (datée du *11 décembre 2026*).
 - **Hébergement & URL de production** : [https://foyer-rural-esnoms.web.app](https://foyer-rural-esnoms.web.app) (Firebase Hosting).
 - **Nature du projet** : PWA (Progressive Web App) "Single Page Application", installable sur mobile/ordinateur, synchronisée en temps réel avec le Cloud et dotée d'un Service Worker offline.
 
@@ -302,6 +302,13 @@ Pour garantir que le tableau récapitulatif supérieur (**« Liste des Événeme
   - Le KPI `Recettes Salle` (`#salle-kpi-revenue`) et la catégorie `Location Salle` du Bilan annuel affichent le montant total encaissé (`Location + Chauffage`), et le KPI `#salle-kpi-chauffage` (`Chauffage Relevé`) affiche la part chauffage cumulée.
   - Ajout de la catégorie de dépense standard `Chauffage Salle des Fêtes` (`id: "cat-chauffage-salle"`, créée automatiquement dans `DEFAULT_CATEGORIES` et injectée une fois sur les bases existantes). Les chèques de reversement versés à la Mairie sont enregistrés normalement en dépense sous cette catégorie et comptent dans le total des dépenses et le `Bilan Net`.
   - Le Bilan inclut un panneau récapitulatif **Suivi Chauffage Salle des Fêtes (Reversement Mairie)** affichant le total encaissé, le total chauffage relevé, la part location hors chauffage, les dépenses déjà enregistrées sous `Chauffage Salle des Fêtes`, le reste à reverser à la Mairie et un bouton en 1 clic pour pré-remplir le chèque de dépense.
+
+### Q. Export Excel Ciblé par Onglet & Raccourci Salle sur Tableau de Bord (v8.40)
+- **Export par onglet (`exportCurrentTabToExcel()`)** :
+  - Les boutons `Export Excel (.xlsx)` placés dans les onglets (`#tab-salle`, `#tab-comptabilite`, `#tab-bilan`, `#tab-manifestations`) exportent désormais **uniquement les données de l'onglet actif** (`Salle_des_Fetes_<année>.xlsx`, `Comptabilite_<exercice>.xlsx`, `Bilan_Financier_<exercice>.xlsx` via `computeBilanAnnuelData()`, ou `Manifestations_<exercice>.xlsx` / détail de la manifestation ouverte).
+  - **Seul le bouton `Exporter Données Actuelles (.xlsx)` de `#tab-settings` (`Paramètres`)** appelle `exportFullDatabaseToExcel()` pour générer le classeur complet à 18 onglets.
+- **Tableau de bord (`#tab-dashboard`)** :
+  - Suppression du bouton `Export Excel (.xlsx)` et remplacement par un bouton d'action rapide **Réserver la Salle** appelant `openSalleModalForDate()`.
 
 ---
 

@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.39";
+const APP_VERSION = "8.40";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -881,7 +881,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.39";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.40";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -5275,7 +5275,8 @@ function toggleTransactionDetails() {
 // ============================================================================
 // --- 8. ANNUAL FINANCIAL BALANCE SHEET (BILAN) ---
 // ============================================================================
-function renderBilanAnnuel() {
+/** Computes annual financial balance sheet metrics, breakdowns, and Salle heating figures for a period. */
+function computeBilanAnnuelData(period = STATE.currentPeriod) {
     let recTotal = 0;
     let depTotal = 0;
 
@@ -5289,14 +5290,13 @@ function renderBilanAnnuel() {
     let chauffageDejaReverse = 0;
 
     // 1. Process active transactions (filtered by period) — 100% standard accounting totals
-    STATE.transactions.forEach(t => {
-        if (t.paye && isDateInPeriod(t.date_transaction, STATE.currentPeriod)) {
+    (STATE.transactions || []).forEach(t => {
+        if (t.paye && isDateInPeriod(t.date_transaction, period)) {
             const amount = Number(t.montant) || 0;
-            const cat = STATE.categories.find(c => c.id === t.categorie_id);
+            const cat = (STATE.categories || []).find(c => c.id === t.categorie_id);
             const catName = cat ? cat.libelle : (t.categorie_nom || "Autre");
 
             if (!t.manifestation_id || amount < 0) {
-                // General accounting only (including negative deductions reallocated to manifestations)
                 if (t.type_flux === "Recette") {
                     recTotal += amount;
                     catRecTotals[catName] = (catRecTotals[catName] || 0) + amount;
@@ -5319,7 +5319,7 @@ function renderBilanAnnuel() {
 
     // Collect reservations with heating in the active period for detail table
     const salleChauffageReservations = (STATE.salleReservations || [])
-        .filter(r => r && r.statut !== "Annulée" && isDateInPeriod(r.date_debut, STATE.currentPeriod) && getReservationChauffageAmount(r) > 0)
+        .filter(r => r && r.statut !== "Annulée" && isDateInPeriod(r.date_debut, period) && getReservationChauffageAmount(r) > 0)
         .sort((a, b) => (a.date_debut || "").localeCompare(b.date_debut || ""));
 
     let chauffageEnAttente = 0;
@@ -5334,8 +5334,8 @@ function renderBilanAnnuel() {
     const resteAReverserMairie = Math.max(0, Math.round((salleChauffageEncaisse - chauffageDejaReverse) * 100) / 100);
 
     // 1.b Process manifestation totals using full financial aggregates (stands, receipts, partners, expenses)
-    STATE.manifestations.forEach(m => {
-        if (isDateInPeriod(m.date_debut, STATE.currentPeriod)) {
+    (STATE.manifestations || []).forEach(m => {
+        if (isDateInPeriod(m.date_debut, period)) {
             const finances = getManifestationFinances(m.id);
             manifTotals[m.id] = {
                 nom: m.nom,
@@ -5346,27 +5346,18 @@ function renderBilanAnnuel() {
         }
     });
 
-    // 2. Set stats widgets
-    document.getElementById("bilan-total-recettes").innerText = recTotal.toFixed(2) + " €";
-    document.getElementById("bilan-total-depenses").innerText = depTotal.toFixed(2) + " €";
-    
     let totalManifNet = 0;
     Object.keys(manifTotals).forEach(id => {
         totalManifNet += (manifTotals[id].recettes - manifTotals[id].depenses);
     });
-    
-    const totalManifWidget = document.getElementById("bilan-total-manif");
-    if (totalManifWidget) {
-        totalManifWidget.innerText = totalManifNet.toFixed(2) + " €";
-    }
 
     // Calculate total net for shared equipments (inter-association redistribution)
     let totalEquipNet = 0;
     (STATE.sharedEquipments || []).forEach(eq => {
         let eqRec = 0;
         let eqDep = 0;
-        STATE.transactions.forEach(t => {
-            if (t.equipement_id === eq.id && t.paye && isDateInPeriod(t.date_transaction, STATE.currentPeriod)) {
+        (STATE.transactions || []).forEach(t => {
+            if (t.equipement_id === eq.id && t.paye && isDateInPeriod(t.date_transaction, period)) {
                 const amt = Number(t.montant) || 0;
                 if (t.type_flux === "Recette") eqRec += amt;
                 else eqDep += amt;
@@ -5379,12 +5370,61 @@ function renderBilanAnnuel() {
         });
     });
 
+    const net = recTotal - depTotal + totalManifNet - totalEquipNet;
+
+    return {
+        period,
+        recTotal,
+        depTotal,
+        catRecTotals,
+        catDepTotals,
+        manifTotals,
+        totalManifNet,
+        totalEquipNet,
+        net,
+        salleBrutRecettes,
+        salleChauffageEncaisse,
+        salleNetRecettes,
+        chauffageDejaReverse,
+        salleChauffageReservations,
+        chauffageEnAttente,
+        resteAReverserMairie
+    };
+}
+
+function renderBilanAnnuel() {
+    const {
+        recTotal,
+        depTotal,
+        catRecTotals,
+        catDepTotals,
+        manifTotals,
+        totalManifNet,
+        totalEquipNet,
+        net,
+        salleBrutRecettes,
+        salleChauffageEncaisse,
+        salleNetRecettes,
+        chauffageDejaReverse,
+        salleChauffageReservations,
+        chauffageEnAttente,
+        resteAReverserMairie
+    } = computeBilanAnnuelData(STATE.currentPeriod);
+
+    // 2. Set stats widgets
+    document.getElementById("bilan-total-recettes").innerText = recTotal.toFixed(2) + " €";
+    document.getElementById("bilan-total-depenses").innerText = depTotal.toFixed(2) + " €";
+    
+    const totalManifWidget = document.getElementById("bilan-total-manif");
+    if (totalManifWidget) {
+        totalManifWidget.innerText = totalManifNet.toFixed(2) + " €";
+    }
+
     const totalEquipWidget = document.getElementById("bilan-total-equipements");
     if (totalEquipWidget) {
         totalEquipWidget.innerText = totalEquipNet.toFixed(2) + " €";
     }
 
-    const net = recTotal - depTotal + totalManifNet - totalEquipNet;
     const netWidget = document.getElementById("bilan-net");
     netWidget.innerText = net.toFixed(2) + " €";
     if (net >= 0) {
@@ -9419,7 +9459,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.39";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.40";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -9438,8 +9478,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.39" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.39" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.40" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.40" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -9524,7 +9564,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.39";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.40";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
@@ -11897,22 +11937,14 @@ function getPeriodForDate(dateStr) {
     }
 }
 
-function exportFullDatabaseToExcel() {
-    if (typeof XLSX === 'undefined') {
-        alert("La bibliothèque Excel (SheetJS) n'est pas encore chargée. Veuillez patienter ou vérifier votre connexion.");
-        return;
-    }
+function toExcelNum(val) {
+    if (val === null || val === undefined || val === "") return 0;
+    const n = Number(val);
+    return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+}
 
-    const wb = XLSX.utils.book_new();
-    const toNum = (val) => {
-        if (val === null || val === undefined || val === "") return 0;
-        const n = Number(val);
-        return isNaN(n) ? 0 : Math.round(n * 100) / 100;
-    };
-
-    // -------------------------------------------------------------
-    // 1 & 2. COMPTABILITÉ GÉNÉRALE : DÉPENSES & RECETTES (TOUTES PÉRIODES)
-    // -------------------------------------------------------------
+/** Appends Dépenses & Recettes sheets to a workbook, optionally scoped to a period. */
+function appendComptaSheetsToWorkbook(wb, options = {}) {
     const headersCompta = [
         "Date (AAAA-MM-JJ)", "Exercice", "Catégorie", "Description / Objet",
         "Montant (€)", "Quantité", "Prix Unitaire (€)", "Moyen de Paiement",
@@ -11940,9 +11972,9 @@ function exportFullDatabaseToExcel() {
             exercice,
             catNom,
             t.description || "",
-            toNum(t.montant),
+            toExcelNum(t.montant),
             Number(t.quantite || 1),
-            toNum(t.prix || t.prix_unitaire || t.montant),
+            toExcelNum(t.prix || t.prix_unitaire || t.montant),
             t.moyen_payement || "Chèque",
             t.moyen_payement_info || t.num_recu || "",
             t.paye ? "Payé" : "En attente",
@@ -11959,62 +11991,77 @@ function exportFullDatabaseToExcel() {
         ];
     };
 
-    // Sort descending by date
-    const allTx = (STATE.transactions || []).slice().sort((a, b) => (b.date_transaction || "").localeCompare(a.date_transaction || ""));
+    let allTx = (STATE.transactions || []).slice();
+    if (options.period) {
+        allTx = allTx.filter(t => isDateInPeriod(t.date_transaction, options.period));
+    }
+    allTx.sort((a, b) => (b.date_transaction || "").localeCompare(a.date_transaction || ""));
+
     const depensesRows = allTx.filter(t => t.type_flux === "Dépense").map(mapComptaRow);
     const recettesRows = allTx.filter(t => t.type_flux === "Recette").map(mapComptaRow);
 
     appendSheetWithAutoCols(wb, [headersCompta, ...depensesRows], "Dépenses");
     appendSheetWithAutoCols(wb, [headersCompta, ...recettesRows], "Recettes");
+    return { depensesCount: depensesRows.length, recettesCount: recettesRows.length };
+}
 
-    // -------------------------------------------------------------
-    // 3. TRANSACTIONS DE MANIFESTATION : DÉPENSES
-    // -------------------------------------------------------------
+/** Appends Manifestations & sub-ledger sheets, optionally scoped by manifestationId or period. */
+function appendManifestationSheetsToWorkbook(wb, options = {}) {
+    const selectedManifs = (STATE.manifestations || []).filter(m => {
+        if (options.manifestationId) return m.id === options.manifestationId;
+        if (options.period) return isDateInPeriod(m.date_debut, options.period);
+        return true;
+    });
+    const allowedIds = (options.manifestationId || options.period)
+        ? new Set(selectedManifs.map(m => m.id))
+        : null;
+    const isAllowed = (manifId) => !allowedIds || allowedIds.has(manifId);
+    const getManifName = (manifId) => {
+        const man = (STATE.manifestations || []).find(m => m.id === manifId);
+        return man ? man.nom : (manifId === "man-fete-rurale" ? "Fête Rurale" : (manifId || ""));
+    };
+
     const headersManifDep = [
         "Manifestation", "Date (AAAA-MM-JJ)", "Description / Objet", "Montant (€)",
         "Catégorie", "Bénéficiaire / Payé à", "Moyen de Paiement", "Détails / Infos Paiement", "Statut (Payé/En attente)",
         "Commentaire", "N° Transaction Compta Liée", "ID Dépense Manif"
     ];
-    const manifExpenses = (STATE.feteRuraleExpenses || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    const manifDepRows = manifExpenses.map(e => {
-        const man = (STATE.manifestations || []).find(m => m.id === e.manifestation_id);
-        const manNom = man ? man.nom : (e.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (e.manifestation_id || ""));
-        return [
-            manNom,
-            e.date || "",
-            e.description || "",
-            toNum(e.montant),
-            e.categorie || "",
-            e.paye_a || "",
-            e.moyen_payement || "Espèces",
-            e.moyen_payement_info || "",
-            e.paye ? "Payé" : "En attente",
-            e.commentaire || "",
-            e.transaction_id || "",
-            e.id || ""
-        ];
-    });
+    const manifExpenses = (STATE.feteRuraleExpenses || [])
+        .filter(e => isAllowed(e.manifestation_id))
+        .slice()
+        .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const manifDepRows = manifExpenses.map(e => [
+        getManifName(e.manifestation_id),
+        e.date || "",
+        e.description || "",
+        toExcelNum(e.montant),
+        e.categorie || "",
+        e.paye_a || "",
+        e.moyen_payement || "Espèces",
+        e.moyen_payement_info || "",
+        e.paye ? "Payé" : "En attente",
+        e.commentaire || "",
+        e.transaction_id || "",
+        e.id || ""
+    ]);
     appendSheetWithAutoCols(wb, [headersManifDep, ...manifDepRows], "Manif - Dépenses");
 
-    // -------------------------------------------------------------
-    // 4. TRANSACTIONS DE MANIFESTATION : RECETTES & RELÈVES DES STANDS
-    // -------------------------------------------------------------
     const headersManifRec = [
         "Manifestation", "Stand", "Date (AAAA-MM-JJ)", "Montant Relevé (€)",
         "Moyen de Paiement", "Détails / Infos Paiement",
         "Commentaire / Détail", "N° Transaction Compta Liée", "ID Relève"
     ];
-    const manifReceipts = (STATE.feteRuraleReceipts || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const manifReceipts = (STATE.feteRuraleReceipts || [])
+        .filter(r => isAllowed(r.manifestation_id))
+        .slice()
+        .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const manifRecRows = manifReceipts.map(r => {
-        const man = (STATE.manifestations || []).find(m => m.id === r.manifestation_id);
-        const manNom = man ? man.nom : (r.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (r.manifestation_id || ""));
         const stand = (STATE.feteRuraleStands || []).find(s => s.id === r.stand_id);
-        const standNom = stand ? stand.nom : (r.stand_id || "");
         return [
-            manNom,
-            standNom,
+            getManifName(r.manifestation_id),
+            stand ? stand.nom : (r.stand_id || ""),
             r.date || "",
-            toNum(r.montant),
+            toExcelNum(r.montant),
             r.moyen_payement || "Espèces",
             r.moyen_payement_info || "",
             r.comment || "",
@@ -12024,86 +12071,70 @@ function exportFullDatabaseToExcel() {
     });
     appendSheetWithAutoCols(wb, [headersManifRec, ...manifRecRows], "Manif - Recettes");
 
-    // -------------------------------------------------------------
-    // 5. TRANSACTIONS DE MANIFESTATION : STANDS & FONDS DE CAISSE
-    // -------------------------------------------------------------
     const headersManifStands = [
         "Manifestation", "Nom du Stand", "Fond de Caisse Initial (€)", "ID Stand"
     ];
-    const manifStands = (STATE.feteRuraleStands || []);
-    const manifStandsRows = manifStands.map(s => {
-        const man = (STATE.manifestations || []).find(m => m.id === s.manifestation_id);
-        const manNom = man ? man.nom : (s.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (s.manifestation_id || ""));
-        return [
-            manNom,
+    const manifStandsRows = (STATE.feteRuraleStands || [])
+        .filter(s => isAllowed(s.manifestation_id))
+        .map(s => [
+            getManifName(s.manifestation_id),
             s.nom || "",
-            toNum(s.fond_de_caisse),
+            toExcelNum(s.fond_de_caisse),
             s.id || ""
-        ];
-    });
+        ]);
     appendSheetWithAutoCols(wb, [headersManifStands, ...manifStandsRows], "Manif - Stands");
 
-    // -------------------------------------------------------------
-    // 6. TRANSACTIONS DE MANIFESTATION : SPONSORS & PARTENAIRES
-    // -------------------------------------------------------------
     const headersManifPartners = [
         "Manifestation", "Entreprise / Partenaire", "Nom du Contact", "Suivi Par (Responsable)",
         "Montant Sponsoring (€)", "Moyen de Paiement", "Détails / Infos Paiement", "Statut (Payé/En attente)",
         "N° Transaction Compta Liée", "ID Partenaire"
     ];
-    const manifPartners = (STATE.feteRuralePartners || []);
-    const manifPartnersRows = manifPartners.map(p => {
-        const man = (STATE.manifestations || []).find(m => m.id === p.manifestation_id);
-        const manNom = man ? man.nom : (p.manifestation_id === "man-fete-rurale" ? "Fête Rurale" : (p.manifestation_id || ""));
-        return [
-            manNom,
+    const manifPartnersRows = (STATE.feteRuralePartners || [])
+        .filter(p => isAllowed(p.manifestation_id))
+        .map(p => [
+            getManifName(p.manifestation_id),
             p.entreprise || "",
             p.contact || "",
             p.suivi_par || "",
-            toNum(p.montant_sponsoring),
+            toExcelNum(p.montant_sponsoring),
             p.moyen_payement || "Chèque",
             p.moyen_payement_info || "",
             p.paye ? "Payé" : "En attente",
             p.transaction_id || "",
             p.id || ""
-        ];
-    });
+        ]);
     appendSheetWithAutoCols(wb, [headersManifPartners, ...manifPartnersRows], "Manif - Sponsors");
 
-    // -------------------------------------------------------------
-    // 7. MANIFESTATIONS & BILANS SYNTHÉTIQUES
-    // -------------------------------------------------------------
     const headersMan = [
         "Nom de l'Événement", "Date Début (AAAA-MM-JJ)", "Date Fin (AAAA-MM-JJ)", "Lieu",
         "Budget Prévu (€)", "Statut (En cours/Terminée)", "Total Recettes Réalisées (€)",
         "Total Dépenses Réalisées (€)", "Résultat Net (€)", "Description / Détails",
         "Événement Spécial", "ID Manifestation"
     ];
-    const manRows = (STATE.manifestations || []).map(m => {
-        let finances = { totalRecettes: 0, totalDepenses: 0, net: 0 };
-        if (typeof getManifestationFinances === 'function') {
-            finances = getManifestationFinances(m.id);
-        }
+    const manRows = selectedManifs.map(m => {
+        const finances = typeof getManifestationFinances === 'function'
+            ? getManifestationFinances(m.id)
+            : { recettes: 0, depenses: 0, bilan: 0 };
         return [
             m.nom || "",
             m.date_debut || "",
             m.date_fin || "",
             m.lieu || "",
-            toNum(m.budget_prevu),
+            toExcelNum(m.budget_prevu),
             m.statut || "Terminée",
-            toNum(finances.totalRecettes),
-            toNum(finances.totalDepenses),
-            toNum(finances.net),
+            toExcelNum(finances.recettes),
+            toExcelNum(finances.depenses),
+            toExcelNum(finances.bilan),
             m.description || "",
             m.special ? "Oui" : "Non",
             m.id || ""
         ];
     });
     appendSheetWithAutoCols(wb, [headersMan, ...manRows], "Manifestations");
+    return { manifsCount: manRows.length };
+}
 
-    // -------------------------------------------------------------
-    // 8. ADHÉRENTS
-    // -------------------------------------------------------------
+function appendAdherentsSheetToWorkbook(wb) {
     const headersAdh = [
         "N° Adhérent", "Nom", "Prénom", "Sexe", "Date Naissance (AAAA-MM-JJ)",
         "Email", "Téléphone", "Adresse", "Section", "Date Adhésion (AAAA-MM-JJ)",
@@ -12126,10 +12157,10 @@ function exportFullDatabaseToExcel() {
         a.id || ""
     ]);
     appendSheetWithAutoCols(wb, [headersAdh, ...adhRows], "Adhérents");
+    return adhRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 9. INVESTISSEMENTS & AMORTISSEMENTS
-    // -------------------------------------------------------------
+function appendInvestissementsSheetToWorkbook(wb) {
     const headersInv = [
         "Libellé Matériel", "Date Acquisition (AAAA-MM-JJ)", "Montant Achat (€)",
         "Durée Amortissement (ans)", "Amortissement Annuel (€/an)", "Valeur Résiduelle (€)",
@@ -12139,14 +12170,14 @@ function exportFullDatabaseToExcel() {
     const invRows = (STATE.investissements || []).map(i => {
         const duree = Number(i.duree_amortissement_ans || 0);
         const montant = Number(i.montant_achat || 0);
-        const amortAnnuel = duree > 0 ? toNum(montant / duree) : 0;
+        const amortAnnuel = duree > 0 ? toExcelNum(montant / duree) : 0;
         return [
             i.libelle || "",
             i.date_acquisition || "",
-            toNum(montant),
+            toExcelNum(montant),
             duree,
             amortAnnuel,
-            toNum(i.valeur_residuelle),
+            toExcelNum(i.valeur_residuelle),
             i.etat || "Neuf",
             i.moyen_payement || "Virement",
             i.num_cheque || "",
@@ -12156,10 +12187,10 @@ function exportFullDatabaseToExcel() {
         ];
     });
     appendSheetWithAutoCols(wb, [headersInv, ...invRows], "Investissements");
+    return invRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 10. STOCK & BUVETTE
-    // -------------------------------------------------------------
+function appendStockSheetToWorkbook(wb) {
     const headersStock = [
         "Nom Article / Boisson", "Catégorie de Stock", "Prix Vente Unitaire (€)",
         "Quantité en Stock", "Unité", "Contenance", "Seuil d'Alerte",
@@ -12173,21 +12204,21 @@ function exportFullDatabaseToExcel() {
         return [
             p.nom_boisson || "",
             p.categorie_stock || "Boissons",
-            toNum(prix),
+            toExcelNum(prix),
             qte,
             p.unite || "bouteille",
             p.contenance || "",
             seuil,
-            toNum(qte * prix),
+            toExcelNum(qte * prix),
             alerte,
             p.id || ""
         ];
     });
     appendSheetWithAutoCols(wb, [headersStock, ...stockRows], "Stock & Buvette");
+    return stockRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 11. RÉSERVATIONS TENNIS
-    // -------------------------------------------------------------
+function appendTennisSheetToWorkbook(wb) {
     const headersTennis = [
         "Date (AAAA-MM-JJ)", "Créneau Horaire", "Court", "Adhérent (Nom Prénom)",
         "Email Adhérent", "Téléphone Adhérent", "ID Réservation"
@@ -12207,21 +12238,23 @@ function exportFullDatabaseToExcel() {
         ];
     });
     appendSheetWithAutoCols(wb, [headersTennis, ...tennisRows], "Réservations Tennis");
+    return tennisRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 11b. RÉSERVATIONS SALLE DES FÊTES
-    // -------------------------------------------------------------
+/** Appends Salle des Fêtes sheet using an explicit list or all reservations. */
+function appendSalleSheetToWorkbook(wb, options = {}) {
     const headersSalle = [
         "Date Début (AAAA-MM-JJ)", "Date Fin (AAAA-MM-JJ)", "Heure Début", "Heure Fin",
         "Événement / Objet", "Locataire / Responsable", "Téléphone", "Email",
         "Type", "Statut", "Couleur", "Tarif Location (€)", "Chauffage Mairie (€)", "Total Locataire (€)", "Caution (€)",
         "Moyen Paiement", "Réglée", "ID Transaction Recette", "Commentaire", "ID"
     ];
-    const salleRows = [...(STATE.salleReservations || [])]
+    const sourceList = Array.isArray(options.reservations) ? options.reservations : (STATE.salleReservations || []);
+    const salleRows = [...sourceList]
         .sort((a, b) => (a.date_debut || "").localeCompare(b.date_debut || ""))
         .map(r => {
-            const locVal = toNum(r.tarif);
-            const chaufVal = toNum(getReservationChauffageAmount(r));
+            const locVal = toExcelNum(r.tarif);
+            const chaufVal = toExcelNum(getReservationChauffageAmount(r));
             return [
                 r.date_debut || "",
                 r.date_fin || r.date_debut || "",
@@ -12236,8 +12269,8 @@ function exportFullDatabaseToExcel() {
                 getSalleColorForType(r.type_reservation),
                 locVal,
                 chaufVal,
-                toNum(locVal + chaufVal),
-                toNum(r.caution),
+                toExcelNum(locVal + chaufVal),
+                toExcelNum(r.caution),
                 r.moyen_payement || "",
                 r.paye ? "Oui" : "Non",
                 r.transaction_id || "",
@@ -12246,10 +12279,78 @@ function exportFullDatabaseToExcel() {
             ];
         });
     appendSheetWithAutoCols(wb, [headersSalle, ...salleRows], "Salle des Fêtes");
+    return salleRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 12. ÉQUIPEMENTS PARTAGÉS (PRÊT DE MATÉRIEL)
-    // -------------------------------------------------------------
+/** Appends Bilan Financier summary, category breakdowns, and heating follow-up sheets for a period. */
+function appendBilanSheetsToWorkbook(wb, period = STATE.currentPeriod) {
+    const data = computeBilanAnnuelData(period);
+    const periodLabel = period || "Toutes périodes";
+
+    const syntheseRows = [
+        ["Indicateur", "Montant (€)", "Exercice"],
+        ["Total Recettes (Compta)", toExcelNum(data.recTotal), periodLabel],
+        ["Total Dépenses (Compta)", toExcelNum(data.depTotal), periodLabel],
+        ["Résultat Net Manifestations", toExcelNum(data.totalManifNet), periodLabel],
+        ["Solde Équipements Partagés", toExcelNum(data.totalEquipNet), periodLabel],
+        ["Bilan Net Global", toExcelNum(data.net), periodLabel],
+        ["", "", ""],
+        ["Suivi Chauffage Salle des Fêtes (Reversement Mairie)", "", ""],
+        ["Total Recettes Salle encaissé", toExcelNum(data.salleBrutRecettes), periodLabel],
+        ["Total Chauffage relevé", toExcelNum(data.salleChauffageEncaisse), periodLabel],
+        ["Part Location (hors chauffage)", toExcelNum(data.salleNetRecettes), periodLabel],
+        ["Dépenses « Chauffage Salle des Fêtes »", toExcelNum(data.chauffageDejaReverse), periodLabel],
+        ["Chauffage en attente d'encaissement", toExcelNum(data.chauffageEnAttente), periodLabel],
+        ["Reste à reverser Mairie", toExcelNum(data.resteAReverserMairie), periodLabel]
+    ];
+    appendSheetWithAutoCols(wb, syntheseRows, "Synthèse Bilan");
+
+    const recCatRows = [["Catégorie Recette", "Montant (€)"]];
+    Object.keys(data.catRecTotals).forEach(name => {
+        recCatRows.push([name, toExcelNum(data.catRecTotals[name])]);
+    });
+    appendSheetWithAutoCols(wb, recCatRows, "Recettes par Catégorie");
+
+    const depCatRows = [["Catégorie Dépense", "Montant (€)"]];
+    Object.keys(data.catDepTotals).forEach(name => {
+        depCatRows.push([name, toExcelNum(data.catDepTotals[name])]);
+    });
+    appendSheetWithAutoCols(wb, depCatRows, "Dépenses par Catégorie");
+
+    const manifRows = [["Manifestation", "Date (AAAA-MM-JJ)", "Recettes (€)", "Dépenses (€)", "Bilan Net (€)"]];
+    Object.keys(data.manifTotals).forEach(id => {
+        const m = data.manifTotals[id];
+        manifRows.push([
+            m.nom || "",
+            m.date || "",
+            toExcelNum(m.recettes),
+            toExcelNum(m.depenses),
+            toExcelNum(m.recettes - m.depenses)
+        ]);
+    });
+    appendSheetWithAutoCols(wb, manifRows, "Bilan Manifestations");
+
+    const chaufRows = [["Date (AAAA-MM-JJ)", "Événement / Réservation", "Locataire", "Location (€)", "Chauffage (€)", "Total (€)", "Statut"]];
+    data.salleChauffageReservations.forEach(r => {
+        const locAmt = toExcelNum(r.tarif);
+        const chaufAmt = toExcelNum(getReservationChauffageAmount(r));
+        const linkedTx = r.transaction_id ? (STATE.transactions || []).find(t => t.id === r.transaction_id) : null;
+        const isPaid = linkedTx ? !!linkedTx.paye : !!r.paye;
+        chaufRows.push([
+            r.date_debut || "",
+            r.titre || "Réservation",
+            r.locataire || "",
+            locAmt,
+            chaufAmt,
+            toExcelNum(locAmt + chaufAmt),
+            isPaid ? "Réglé" : "En attente"
+        ]);
+    });
+    appendSheetWithAutoCols(wb, chaufRows, "Suivi Chauffage Salle");
+    return data;
+}
+
+function appendEquipmentsSheetToWorkbook(wb) {
     const headersEquip = [
         "Nom du Matériel", "Description", "Associations Partenaires Associées", "ID Équipement"
     ];
@@ -12260,10 +12361,10 @@ function exportFullDatabaseToExcel() {
         e.id || ""
     ]);
     appendSheetWithAutoCols(wb, [headersEquip, ...equipRows], "Équipements Partagés");
+    return equipRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 13. ASSOCIATIONS PARTENAIRES
-    // -------------------------------------------------------------
+function appendAssocSheetToWorkbook(wb) {
     const headersAssoc = [
         "Nom de l'Association", "Personne Contact", "Email", "Téléphone",
         "Adresse", "N° SIRET", "ID Association"
@@ -12278,10 +12379,10 @@ function exportFullDatabaseToExcel() {
         pa.id || ""
     ]);
     appendSheetWithAutoCols(wb, [headersAssoc, ...assocRows], "Assoc Partenaires");
+    return assocRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 14. NOTES & RÉUNIONS
-    // -------------------------------------------------------------
+function appendNotesSheetToWorkbook(wb) {
     const headersNotes = [
         "Titre de la Note / Réunion", "Date (AAAA-MM-JJ)", "Manifestation Liée",
         "Contenu / Compte-Rendu", "ID Note"
@@ -12297,10 +12398,10 @@ function exportFullDatabaseToExcel() {
         ];
     });
     appendSheetWithAutoCols(wb, [headersNotes, ...notesRows], "Notes & Réunions");
+    return notesRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 15. CATÉGORIES COMPTABLES
-    // -------------------------------------------------------------
+function appendCategoriesSheetToWorkbook(wb) {
     const headersCat = [
         "Libellé de la Catégorie", "Type de Flux (Recette/Dépense)", "ID Catégorie"
     ];
@@ -12310,10 +12411,10 @@ function exportFullDatabaseToExcel() {
         c.id || ""
     ]);
     appendSheetWithAutoCols(wb, [headersCat, ...catRows], "Catégories Compta");
+    return catRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 16. UTILISATEURS & DROITS (PROFILS)
-    // -------------------------------------------------------------
+function appendUsersSheetToWorkbook(wb) {
     const headersUsers = [
         "Nom Utilisateur", "Email", "Rôle", "Permissions Spécifiques", "Date Création", "ID Profil"
     ];
@@ -12326,10 +12427,10 @@ function exportFullDatabaseToExcel() {
         p.id || ""
     ]);
     appendSheetWithAutoCols(wb, [headersUsers, ...userRows], "Utilisateurs & Droits");
+    return userRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 17. BOÎTE À IDÉES & DEMANDES D'ÉVOLUTION
-    // -------------------------------------------------------------
+function appendIdeasSheetToWorkbook(wb) {
     const headersIdeas = [
         "Description de la Demande / Idée", "Type (Amélioration/Bug/Idée)", "Statut (À faire/En cours/Fait)", "Date Création", "ID"
     ];
@@ -12341,10 +12442,10 @@ function exportFullDatabaseToExcel() {
         en.id || ""
     ]);
     appendSheetWithAutoCols(wb, [headersIdeas, ...ideaRows], "Boîte à Idées");
+    return ideaRows.length;
+}
 
-    // -------------------------------------------------------------
-    // 18. PARAMÈTRES & CONFIGURATION GÉNÉRALE
-    // -------------------------------------------------------------
+function appendParamsSheetToWorkbook(wb) {
     const headersParams = [
         "Catégorie de Paramètre", "Paramètre / Clé", "Valeur Actuelle", "Description & Usage"
     ];
@@ -12361,7 +12462,7 @@ function exportFullDatabaseToExcel() {
         ["Association", "Téléphone", emitter.phone || "", "Numéro de téléphone de contact"],
         ["Association", "Numéro SIRET", emitter.siret || "", "Numéro SIRET officiel de l'association"],
         ["Association", "Coordonnées Bancaires (IBAN)", emitter.iban || "", "Numéro IBAN bancaire figurant sur les factures et reçus"],
-        ["Adhésions", "Tarif Cotisation Annuelle Standard (€)", toNum(cotisAmount), "Montant par défaut de la cotisation annuelle adhérent"],
+        ["Adhésions", "Tarif Cotisation Annuelle Standard (€)", toExcelNum(cotisAmount), "Montant par défaut de la cotisation annuelle adhérent"],
         ["Personnalisation", "Opacité du Filigrane Logo", `${Math.round(logoOpacity * 100)}%`, "Niveau de transparence du filigrane d'arrière-plan"],
         ["Personnalisation", "Source Logo", logoUrl.startsWith("data:") ? "Image personnalisée en cache" : logoUrl, "Chemin ou source du logo actif"],
         ["Système & Cloud", "Mode de Base de Données", (dbMode || "local").toUpperCase(), "Moteur actif : LOCAL (navigateur), SUPABASE ou FIREBASE"],
@@ -12373,15 +12474,151 @@ function exportFullDatabaseToExcel() {
         ["Exportation", "Date et Heure de l'Export", new Date().toLocaleString("fr-FR"), "Horodatage précis de la génération de ce classeur Excel"]
     ];
     appendSheetWithAutoCols(wb, [headersParams, ...paramsRows], "Paramètres");
+    return paramsRows.length;
+}
 
-    // -------------------------------------------------------------
-    // EXPORT FINAL VERS FICHIER .XLSX
-    // -------------------------------------------------------------
+/** Full multi-sheet workbook export — reserved exclusively for Paramètres. */
+function exportFullDatabaseToExcel() {
+    if (typeof XLSX === 'undefined') {
+        alert("La bibliothèque Excel (SheetJS) n'est pas encore chargée. Veuillez patienter ou vérifier votre connexion.");
+        return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    appendComptaSheetsToWorkbook(wb);
+    appendManifestationSheetsToWorkbook(wb);
+    appendAdherentsSheetToWorkbook(wb);
+    appendInvestissementsSheetToWorkbook(wb);
+    appendStockSheetToWorkbook(wb);
+    appendTennisSheetToWorkbook(wb);
+    appendSalleSheetToWorkbook(wb);
+    appendEquipmentsSheetToWorkbook(wb);
+    appendAssocSheetToWorkbook(wb);
+    appendNotesSheetToWorkbook(wb);
+    appendCategoriesSheetToWorkbook(wb);
+    appendUsersSheetToWorkbook(wb);
+    appendIdeasSheetToWorkbook(wb);
+    appendParamsSheetToWorkbook(wb);
+
     const todayStr = new Date().toISOString().split('T')[0];
     const filename = `Donnees_Completes_Foyer_Rural_${todayStr}.xlsx`;
     XLSX.writeFile(wb, filename);
 
     alert(`✅ Exportation Excel terminée avec succès !\n\nLe classeur complet comprend 18 onglets avec l'intégralité absolue de vos données :\n• Dépenses & Recettes (Comptabilité Générale, toutes périodes confondues)\n• Manifestations (Dépenses analytiques, Relèves des stands, Fonds de caisse, Sponsors et Bilans synthétiques)\n• Adhérents, Investissements, Stock & Buvette\n• Réservations Tennis, Matériel Partagé, Associations Partenaires\n• Notes & Réunions, Catégories Compta, Utilisateurs & Droits\n• Boîte à Idées et Paramètres & Configuration Générale.`);
+}
+
+/** Returns the active sidebar tab ID (e.g. 'salle', 'comptabilite', 'bilan', 'manifestations'). */
+function getActiveTabId() {
+    const activeNav = document.querySelector(".nav-item.active");
+    if (activeNav) {
+        const dt = activeNav.getAttribute("data-tab");
+        if (dt) return dt;
+    }
+    const activePane = document.querySelector(".tab-pane.active");
+    if (activePane && activePane.id && activePane.id.startsWith("tab-")) {
+        return activePane.id.slice(4);
+    }
+    return "dashboard";
+}
+
+/** Exports exclusively the data displayed by the currently selected tab. */
+function exportCurrentTabToExcel(explicitTabId = null) {
+    if (typeof XLSX === 'undefined') {
+        alert("La bibliothèque Excel (SheetJS) n'est pas encore chargée. Veuillez patienter ou vérifier votre connexion.");
+        return;
+    }
+
+    const tabId = explicitTabId || getActiveTabId();
+    if (tabId === "settings") {
+        exportFullDatabaseToExcel();
+        return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const toSlug = (val) => String(val || "Toutes").replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "Export";
+    const periodSlug = toSlug(STATE.currentPeriod || "Toutes");
+
+    let filename = `Export_${toSlug(tabId)}_${todayStr}.xlsx`;
+    let summary = "";
+
+    const TAB_EXPORTERS = {
+        salle: () => {
+            const year = salleActiveYear;
+            const yearStart = `${year}-01-01`;
+            const yearEnd = `${year}-12-31`;
+            const filtered = getFilteredSalleReservations().filter(r => {
+                if (!r.date_debut) return false;
+                const dEnd = r.date_fin || r.date_debut;
+                return r.date_debut <= yearEnd && dEnd >= yearStart;
+            });
+            const count = appendSalleSheetToWorkbook(wb, { reservations: filtered });
+            filename = `Salle_des_Fetes_${year}_${todayStr}.xlsx`;
+            summary = `Onglet Salle des Fêtes (${year}) : ${count} réservation(s) exportée(s).`;
+        },
+        comptabilite: () => {
+            const period = STATE.currentPeriod || "";
+            const { depensesCount, recettesCount } = appendComptaSheetsToWorkbook(wb, { period });
+            filename = `Comptabilite_${periodSlug}_${todayStr}.xlsx`;
+            summary = `Onglet Comptabilité (${period || "Toutes périodes"}) : ${depensesCount} dépense(s) et ${recettesCount} recette(s) exportées.`;
+        },
+        bilan: () => {
+            const period = STATE.currentPeriod || "";
+            appendBilanSheetsToWorkbook(wb, period);
+            filename = `Bilan_Financier_${periodSlug}_${todayStr}.xlsx`;
+            summary = `Onglet Bilan Financier (${period || "Toutes périodes"}) exporté.`;
+        },
+        manifestations: () => {
+            const period = STATE.currentPeriod || "";
+            const detailsPanel = document.getElementById("manifestation-details-panel");
+            const isDetailOpen = !!(detailsPanel && detailsPanel.style && detailsPanel.style.display !== "none" && activeManifestationId);
+            if (isDetailOpen) {
+                const man = (STATE.manifestations || []).find(m => m.id === activeManifestationId);
+                appendManifestationSheetsToWorkbook(wb, { manifestationId: activeManifestationId });
+                filename = `Manifestation_${toSlug(man ? man.nom : activeManifestationId)}_${todayStr}.xlsx`;
+                summary = `Manifestation « ${man ? man.nom : activeManifestationId} » exportée.`;
+            } else {
+                const { manifsCount } = appendManifestationSheetsToWorkbook(wb, { period });
+                filename = `Manifestations_${periodSlug}_${todayStr}.xlsx`;
+                summary = `Onglet Manifestations (${period || "Toutes périodes"}) : ${manifsCount} événement(s) exporté(s).`;
+            }
+        },
+        adherents: () => {
+            const count = appendAdherentsSheetToWorkbook(wb);
+            filename = `Adherents_${todayStr}.xlsx`;
+            summary = `Onglet Adhérents : ${count} membre(s) exporté(s).`;
+        },
+        tennis: () => {
+            const count = appendTennisSheetToWorkbook(wb);
+            filename = `Reservations_Tennis_${todayStr}.xlsx`;
+            summary = `Onglet Réservation Tennis : ${count} créneau(x) exporté(s).`;
+        },
+        reserve: () => {
+            const count = appendStockSheetToWorkbook(wb);
+            filename = `Stock_Buvette_${todayStr}.xlsx`;
+            summary = `Onglet Boissons & Réserve : ${count} produit(s) exporté(s).`;
+        },
+        investissements: () => {
+            const count = appendInvestissementsSheetToWorkbook(wb);
+            filename = `Investissements_${todayStr}.xlsx`;
+            summary = `Onglet Investissements : ${count} matériel(s) exporté(s).`;
+        },
+        notes: () => {
+            const count = appendNotesSheetToWorkbook(wb);
+            filename = `Notes_Reunions_${todayStr}.xlsx`;
+            summary = `Onglet Réunions & Notes : ${count} note(s) exportée(s).`;
+        }
+    };
+
+    const handler = TAB_EXPORTERS[tabId];
+    if (!handler) {
+        alert("Utilisez le bouton d'export dans Paramètres pour exporter l'intégralité de la base.");
+        return;
+    }
+
+    handler();
+    XLSX.writeFile(wb, filename);
+    alert(`✅ Exportation Excel terminée (${filename})\n\n${summary}`);
 }
 
 // Drag & Drop handlers for Excel Drop Zone
