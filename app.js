@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.41";
+const APP_VERSION = "8.42";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -293,6 +293,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function initApp() {
     initPeriod();
+
+    // Sync header version badges with APP_VERSION
+    const mobileVerEl = document.getElementById("mobile-header-version");
+    if (mobileVerEl) mobileVerEl.textContent = "v" + APP_VERSION;
+    const sidebarVerEl = document.getElementById("sidebar-version-badge");
+    if (sidebarVerEl) sidebarVerEl.textContent = "v" + APP_VERSION;
     
     // 1. Supabase Configuration (Primary Cloud Backend)
     const savedSbConfig = localStorage.getItem("foyer_supabase_config");
@@ -883,7 +889,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -9493,7 +9499,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -9512,8 +9518,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.41" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.41" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.42" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.42" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -9598,7 +9604,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
@@ -15708,7 +15714,7 @@ function showFacturePreview(factureId) {
 
     currentPreviewFactureId = f.id;
     const emitter = getEmitterInfo();
-    const logoSrc = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
+    const logoSrc = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
     const dateLong = formatIsoDateLongFR(f.date_emission);
     const totalAmt = Number(f.montant_total || 0);
 
