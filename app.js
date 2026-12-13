@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.40";
+const APP_VERSION = "8.41";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -164,6 +164,7 @@ let STATE = {
     produits: [],
     reservations: [],
     salleReservations: [],
+    factures: [],
     notes: [],
     supabaseConfig: null,
     supabaseEnabled: true,
@@ -381,6 +382,7 @@ function connectLocal() {
         
         // Ensure new arrays exist and patch missing manifestation_id
         if (!STATE.salleReservations) { STATE.salleReservations = []; patched = true; }
+        if (!STATE.factures) { STATE.factures = []; patched = true; }
         if (!STATE.feteRuraleStands) { STATE.feteRuraleStands = []; patched = true; }
         else {
             STATE.feteRuraleStands.forEach(s => {
@@ -881,7 +883,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.40";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -935,6 +937,22 @@ function startSupabaseSync() {
 
     // 3. Synchronisation dédiée Salle des Fêtes (table salle_reservations + fallback settings)
     startSalleReservationsSync();
+
+    // 3b. Synchronisation temps réel des Factures & Coordonnées Émetteur (via settings)
+    startFacturesSync();
+    const emitterUnsub = db.collection("settings").doc("emitter").onSnapshot(doc => {
+        if (doc && doc.exists) {
+            const data = doc.data();
+            if (data && typeof data === "object" && Object.keys(data).length > 0) {
+                STATE.emitterInfo = data;
+                localStorage.setItem("foyer_emitter_info", JSON.stringify(data));
+                initEmitterSettings();
+            }
+        }
+    }, err => {
+        console.warn("Emitter settings fetch warning:", err);
+    });
+    activeCloudListeners.push(emitterUnsub);
 
     // 4. Chargement en arrière-plan des quotas Supabase (pour Paramètres & alertes Tableau de bord)
     setTimeout(() => {
@@ -1078,6 +1096,12 @@ function connectFirebase() {
                     }
                 });
                 activeFirebaseListeners.push(settingsUnsub);
+                const facturesUnsub = db.collection("settings").doc("factures").onSnapshot(doc => {
+                    const docData = doc && doc.exists ? doc.data() : null;
+                    STATE.factures = Array.isArray(docData?.items) ? docData.items : [];
+                    debouncedRefreshAllViews();
+                });
+                activeFirebaseListeners.push(facturesUnsub);
                 
                 const collections = [
                     'adherents', 'transactions', 'categories', 'manifestations', 
@@ -1440,6 +1464,7 @@ function refreshAllViews() {
     renderTennisCalendar();
     renderSalleReservations();
     renderTransactionsList();
+    if (typeof renderFacturesTab === "function") renderFacturesTab();
     renderBilanAnnuel();
     renderManifestationsList();
     renderProduitsList();
@@ -1566,6 +1591,8 @@ function setupNavigation() {
             } else if (tabId === "salle") {
                 const salleCal = document.getElementById("salle-annual-calendar");
                 if (!salleCal || salleCal.children.length === 0) renderSalleReservations();
+            } else if (tabId === "factures") {
+                if (typeof renderFacturesTab === "function") renderFacturesTab();
             } else if (tabId === "bilan") {
                 const bilanTable = document.getElementById("bilan-recettes-categories");
                 if (!bilanTable || bilanTable.children.length === 0) renderBilanAnnuel();
@@ -7321,6 +7348,10 @@ async function migrateLocalToSupabase() {
             await db.collection("settings").doc("salle_reservations").set({ items: STATE.salleReservations });
             totalSynced += STATE.salleReservations.length;
         }
+        if (Array.isArray(STATE.factures) && STATE.factures.length > 0) {
+            await db.collection("settings").doc("factures").set({ items: STATE.factures });
+            totalSynced += STATE.factures.length;
+        }
         alert(`Synchronisation vers Supabase réussie ! ${totalSynced} éléments synchronisés.`);
         refreshAllViews();
     } catch (err) {
@@ -7350,6 +7381,9 @@ async function syncFromSupabase() {
             }
         }
         await syncSalleReservationsFromSupabaseOnce();
+        if (typeof syncFacturesFromSupabaseOnce === "function") {
+            await syncFacturesFromSupabaseOnce();
+        }
         alert("Données rechargées avec succès depuis Supabase !");
         refreshAllViews();
     } catch (err) {
@@ -9459,7 +9493,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.40";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -9478,8 +9512,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.40" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.40" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.41" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.41" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -9564,7 +9598,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.40";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
@@ -9625,6 +9659,7 @@ const CONFIGURABLE_MENU_TABS = [
     { id: "tennis", label: "Réservation Tennis", icon: "calendar", description: "Planning hebdomadaire du court de tennis" },
     { id: "salle", label: "Salle des Fêtes", icon: "building-2", description: "Planning annuel des réservations de salle" },
     { id: "comptabilite", label: "Comptabilité", icon: "dollar-sign", description: "Recettes, dépenses et suivi bancaire" },
+    { id: "factures", label: "Factures", icon: "receipt", description: "Création de factures (AAMMJJHHMM) et historique" },
     { id: "bilan", label: "Bilan Financier", icon: "bar-chart-3", description: "Synthèse annuelle par catégorie" },
     { id: "manifestations", label: "Manifestations", icon: "sparkles", description: "Événements et Fête Rurale" },
     { id: "reserve", label: "Boissons & Réserve", icon: "beer", description: "Suivi des stocks et alertes boissons" },
@@ -10324,7 +10359,7 @@ function getPermForTab(profile, tabId) {
 function applyPermissionsToUI() {
     const profile = STATE.currentUserProfile;
     // Real sidebar tab IDs (excluding settings which is admin-only)
-    const tabs = ["dashboard", "adherents", "tennis", "salle", "comptabilite", "bilan", "manifestations", "reserve", "investissements", "notes"];
+    const tabs = ["dashboard", "adherents", "tennis", "salle", "comptabilite", "factures", "bilan", "manifestations", "reserve", "investissements", "notes"];
     
     // Update sidebar profile name and login/logout button display
     const profileNameSpan = document.getElementById("sidebar-profile-name");
@@ -10456,7 +10491,7 @@ function applyPermissionsToUI() {
                         el.title.toLowerCase().includes("ajouter") ||
                         el.title.toLowerCase().includes("récupérer")
                     )) ||
-                    (el.tagName === "BUTTON" && !el.classList.contains("nav-item") && !onclick.includes("toggleSort") && !onclick.includes("closeModal") && !onclick.includes("changePeriod") && !onclick.includes("changeWeek") && !onclick.includes("changeSalleYear") && !onclick.includes("setSalleYear") && !onclick.includes("show") && !onclick.includes("openFeteImageViewer"));
+                    (el.tagName === "BUTTON" && !el.classList.contains("nav-item") && !onclick.includes("toggleSort") && !onclick.includes("closeModal") && !onclick.includes("changePeriod") && !onclick.includes("changeWeek") && !onclick.includes("changeSalleYear") && !onclick.includes("setSalleYear") && !onclick.includes("show") && !onclick.includes("downloadFacturePDF") && !onclick.includes("exportCurrentTabToExcel") && !onclick.includes("openFeteImageViewer"));
                     
                 if (isWriteAction) {
                     if (perm === "lecture seule") {
@@ -12492,6 +12527,9 @@ function exportFullDatabaseToExcel() {
     appendStockSheetToWorkbook(wb);
     appendTennisSheetToWorkbook(wb);
     appendSalleSheetToWorkbook(wb);
+    if (typeof appendFacturesSheetToWorkbook === "function") {
+        appendFacturesSheetToWorkbook(wb);
+    }
     appendEquipmentsSheetToWorkbook(wb);
     appendAssocSheetToWorkbook(wb);
     appendNotesSheetToWorkbook(wb);
@@ -12561,6 +12599,11 @@ function exportCurrentTabToExcel(explicitTabId = null) {
             const { depensesCount, recettesCount } = appendComptaSheetsToWorkbook(wb, { period });
             filename = `Comptabilite_${periodSlug}_${todayStr}.xlsx`;
             summary = `Onglet Comptabilité (${period || "Toutes périodes"}) : ${depensesCount} dépense(s) et ${recettesCount} recette(s) exportées.`;
+        },
+        factures: () => {
+            const count = typeof appendFacturesSheetToWorkbook === "function" ? appendFacturesSheetToWorkbook(wb) : 0;
+            filename = `Factures_${todayStr}.xlsx`;
+            summary = `Onglet Factures : ${count} facture(s) exportée(s).`;
         },
         bilan: () => {
             const period = STATE.currentPeriod || "";
@@ -14743,3 +14786,1172 @@ async function forceAppCachePurge() {
         }
     }
 }
+
+// ============================================================================
+// --- MODULE FACTURES & HISTORIQUE (NUMÉROTATION AAMMJJHHMM) ---
+// ============================================================================
+let facturesSyncUnsub = null;
+let currentFactureEditorLines = [];
+let currentPreviewFactureId = null;
+
+function escapeFactureHtml(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function formatIsoDateShortFR(isoStr) {
+    if (!isoStr) return "";
+    const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return String(isoStr);
+    return d.toLocaleDateString("fr-FR");
+}
+
+function formatIsoDateLongFR(isoStr) {
+    if (!isoStr) return formatDateFrench(new Date());
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(isoStr))
+        ? new Date(isoStr + "T12:00:00")
+        : new Date(isoStr);
+    if (isNaN(d.getTime())) return String(isoStr);
+    return formatDateFrench(d);
+}
+
+/**
+ * Génère un numéro de facture unique au format strict "AAMMJJHHMM".
+ * Si une facture porte déjà le même horodatage à la minute, incrémente de +1 minute jusqu'à unicité.
+ */
+function generateFactureNumber(baseDate = new Date(), excludeId = null) {
+    const existingNums = new Set(
+        (STATE.factures || [])
+            .filter(f => !excludeId || f.id !== excludeId)
+            .map(f => String(f.numero || "").trim())
+    );
+    const d = new Date(baseDate.getTime());
+    for (let attempt = 0; attempt < 1440; attempt++) {
+        const aa = String(d.getFullYear()).slice(-2);
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const jj = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const min = String(d.getMinutes()).padStart(2, "0");
+        const candidate = `${aa}${mm}${jj}${hh}${min}`;
+        if (!existingNums.has(candidate)) {
+            return candidate;
+        }
+        d.setMinutes(d.getMinutes() + 1);
+    }
+    const now = new Date();
+    return (
+        String(now.getFullYear()).slice(-2) +
+        String(now.getMonth() + 1).padStart(2, "0") +
+        String(now.getDate()).padStart(2, "0") +
+        String(now.getHours()).padStart(2, "0") +
+        String(now.getMinutes()).padStart(2, "0")
+    );
+}
+
+function decodeFactureNumberHint(numero) {
+    const clean = String(numero || "").trim();
+    const m = clean.match(/^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/);
+    if (!m) return "Format recommandé : AAMMJJHHMM (10 chiffres)";
+    return `Horodatage : ${m[3]}/${m[2]}/20${m[1]} à ${m[4]}h${m[5]}`;
+}
+
+function updateFactureNumberHint() {
+    const numEl = document.getElementById("facture-numero");
+    const hintEl = document.getElementById("facture-num-hint");
+    if (!numEl || !hintEl) return;
+    hintEl.textContent = decodeFactureNumberHint(numEl.value);
+}
+
+function refreshFactureNumberInput() {
+    const numEl = document.getElementById("facture-numero");
+    const editId = document.getElementById("facture-edit-id")?.value || null;
+    if (!numEl) return;
+    numEl.value = generateFactureNumber(new Date(), editId);
+    updateFactureNumberHint();
+}
+
+function normalizeFactureRecord(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const lignes = Array.isArray(raw.lignes)
+        ? raw.lignes.map(l => {
+            const q = Number(l.quantite);
+            const qty = isNaN(q) ? 1 : q;
+            const pu = Number(l.prix_unitaire) || 0;
+            const total = Math.round(qty * pu * 100) / 100;
+            return {
+                description: String(l.description || ""),
+                quantite: qty,
+                prix_unitaire: pu,
+                total,
+                source_type: l.source_type || "libre",
+                source_id: l.source_id || ""
+            };
+        })
+        : [];
+    const totalCalc = Math.round(lignes.reduce((acc, l) => acc + (Number(l.total) || 0), 0) * 100) / 100;
+    return {
+        id: raw.id || ("fac-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6)),
+        numero: String(raw.numero || generateFactureNumber()),
+        date_emission: raw.date_emission || formatDate(new Date()),
+        exercice: raw.exercice || STATE.currentPeriod || String(new Date().getFullYear()),
+        titre_document: raw.titre_document || "FACTURE",
+        statut: raw.statut || "En attente",
+        moyen_payement: raw.moyen_payement || "Virement",
+        destinataire_type: raw.destinataire_type || "libre",
+        destinataire_ref_id: raw.destinataire_ref_id || "",
+        destinataire_nom: String(raw.destinataire_nom || ""),
+        destinataire_contact: String(raw.destinataire_contact || ""),
+        destinataire_email: String(raw.destinataire_email || ""),
+        destinataire_phone: String(raw.destinataire_phone || ""),
+        destinataire_adresse: String(raw.destinataire_adresse || ""),
+        destinataire_siret: String(raw.destinataire_siret || ""),
+        lignes,
+        montant_total: lignes.length > 0 ? totalCalc : (Number(raw.montant_total) || 0),
+        commentaire: String(raw.commentaire || ""),
+        created_at: raw.created_at || new Date().toISOString(),
+        updated_at: raw.updated_at || new Date().toISOString()
+    };
+}
+
+function startFacturesSync() {
+    if (typeof facturesSyncUnsub === "function") {
+        facturesSyncUnsub();
+        facturesSyncUnsub = null;
+    }
+    if (!db || !isCloudDb()) {
+        try {
+            const cached = localStorage.getItem("foyer_factures_cache");
+            if (cached && (!Array.isArray(STATE.factures) || STATE.factures.length === 0)) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed)) {
+                    STATE.factures = parsed.map(normalizeFactureRecord).filter(Boolean);
+                }
+            }
+        } catch (e) {}
+        return;
+    }
+
+    facturesSyncUnsub = db.collection("settings").doc("factures").onSnapshot(doc => {
+        const docData = doc && doc.exists ? doc.data() : null;
+        const rawItems = Array.isArray(docData?.items) ? docData.items : [];
+        STATE.factures = rawItems.map(normalizeFactureRecord).filter(Boolean);
+        try {
+            localStorage.setItem("foyer_factures_cache", JSON.stringify(STATE.factures));
+        } catch (e) {}
+        debouncedRefreshAllViews();
+    }, err => {
+        console.warn("Factures cloud sync warning:", err);
+    });
+    activeCloudListeners.push(facturesSyncUnsub);
+}
+
+async function syncFacturesFromSupabaseOnce() {
+    if (!db || !isCloudDb()) return;
+    try {
+        const doc = await db.collection("settings").doc("factures").get();
+        const rawItems = (doc && doc.exists && Array.isArray(doc.data()?.items)) ? doc.data().items : [];
+        STATE.factures = rawItems.map(normalizeFactureRecord).filter(Boolean);
+        localStorage.setItem("foyer_factures_cache", JSON.stringify(STATE.factures));
+    } catch (err) {
+        console.warn("syncFacturesFromSupabaseOnce warning:", err);
+    }
+}
+
+async function persistFacturesList(nextList) {
+    const cleaned = (Array.isArray(nextList) ? nextList : []).map(normalizeFactureRecord).filter(Boolean);
+    STATE.factures = cleaned;
+    try {
+        localStorage.setItem("foyer_factures_cache", JSON.stringify(cleaned));
+    } catch (e) {}
+
+    if (isCloudDb() && db) {
+        await db.collection("settings").doc("factures").set({ items: cleaned });
+    } else {
+        saveState();
+    }
+}
+
+function getFactureDestTypeBadgeHtml(type) {
+    if (type === "association") {
+        return `<span class="facture-source-badge is-assoc">Association</span>`;
+    }
+    if (type === "salle") {
+        return `<span class="facture-source-badge is-salle">Salle des Fêtes</span>`;
+    }
+    return `<span class="facture-source-badge is-libre">Libre</span>`;
+}
+
+function getFactureStatutBadgeClass(statut) {
+    if (statut === "Payée") return "badge-success";
+    if (statut === "Annulée") return "badge-danger";
+    return "badge-warning";
+}
+
+function renderFacturesTab() {
+    const allFactures = (STATE.factures || []).map(normalizeFactureRecord).filter(Boolean);
+
+    // KPIs globaux
+    const activeFactures = allFactures.filter(f => f.statut !== "Annulée");
+    const totalAmount = activeFactures.reduce((sum, f) => sum + (Number(f.montant_total) || 0), 0);
+    const paidAmount = activeFactures.filter(f => f.statut === "Payée").reduce((sum, f) => sum + (Number(f.montant_total) || 0), 0);
+    const pendingAmount = activeFactures.filter(f => f.statut !== "Payée").reduce((sum, f) => sum + (Number(f.montant_total) || 0), 0);
+
+    const kpiCount = document.getElementById("factures-kpi-count");
+    const kpiTotal = document.getElementById("factures-kpi-total");
+    const kpiPaid = document.getElementById("factures-kpi-paid");
+    const kpiPending = document.getElementById("factures-kpi-pending");
+
+    if (kpiCount) kpiCount.textContent = String(allFactures.length);
+    if (kpiTotal) kpiTotal.textContent = totalAmount.toFixed(2) + " €";
+    if (kpiPaid) kpiPaid.textContent = paidAmount.toFixed(2) + " €";
+    if (kpiPending) kpiPending.textContent = pendingAmount.toFixed(2) + " €";
+
+    const tbody = document.getElementById("factures-table-body");
+    if (!tbody) return;
+
+    const search = (document.getElementById("search-factures")?.value || "").trim().toLowerCase();
+    const statutFilter = document.getElementById("filter-factures-statut")?.value || "";
+    const typeFilter = document.getElementById("filter-factures-type")?.value || "";
+
+    const filtered = allFactures.filter(f => {
+        if (statutFilter && f.statut !== statutFilter) return false;
+        if (typeFilter && f.destinataire_type !== typeFilter) return false;
+        if (search) {
+            const linesTxt = (f.lignes || []).map(l => l.description || "").join(" ");
+            const haystack = [
+                f.numero,
+                f.destinataire_nom,
+                f.destinataire_contact,
+                f.destinataire_email,
+                f.commentaire,
+                linesTxt
+            ].join(" ").toLowerCase();
+            if (!haystack.includes(search)) return false;
+        }
+        return true;
+    });
+
+    // Tri du plus récent au plus ancien (par numéro AAMMJJHHMM puis date)
+    filtered.sort((a, b) => {
+        const numCmp = String(b.numero || "").localeCompare(String(a.numero || ""));
+        if (numCmp !== 0) return numCmp;
+        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+    });
+
+    const countEl = document.getElementById("factures-filtered-count");
+    if (countEl) {
+        countEl.textContent = `${filtered.length} facture${filtered.length > 1 ? "s" : ""}`;
+    }
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 36px 16px;">
+                    ${allFactures.length === 0
+                        ? "Aucune facture enregistrée pour le moment. Cliquez sur <strong>Nouvelle Facture</strong> pour créer votre première facture."
+                        : "Aucune facture ne correspond aux critères de recherche."}
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    const canWrite = hasWritePermission("factures");
+    let rowsHtml = "";
+
+    filtered.forEach(f => {
+        const hint = decodeFactureNumberHint(f.numero);
+        const lines = f.lignes || [];
+        let summaryLines = "";
+        if (lines.length === 0) {
+            summaryLines = `<span style="color: var(--text-muted); font-style: italic;">Aucune ligne</span>`;
+        } else {
+            const previewItems = lines.slice(0, 2).map(l => {
+                const qtyPrefix = l.quantite !== 1 ? `${l.quantite} × ` : "";
+                return `<div style="font-size: 0.82rem; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">• ${escapeFactureHtml(qtyPrefix + l.description)}</div>`;
+            }).join("");
+            const extra = lines.length > 2
+                ? `<div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">+ ${lines.length - 2} autre${lines.length - 2 > 1 ? "s" : ""} ligne${lines.length - 2 > 1 ? "s" : ""}</div>`
+                : "";
+            summaryLines = previewItems + extra;
+        }
+
+        const badgeCls = getFactureStatutBadgeClass(f.statut);
+        const statusCellHtml = canWrite
+            ? `<button type="button" class="facture-status-btn" onclick="toggleFactureStatutQuick('${escapeFactureHtml(f.id)}')" title="Cliquer pour basculer Payée / En attente"><span class="badge ${badgeCls}">${escapeFactureHtml(f.statut)}</span></button>`
+            : `<span class="badge ${badgeCls}">${escapeFactureHtml(f.statut)}</span>`;
+
+        const contactSub = [f.destinataire_contact, f.destinataire_email, f.destinataire_phone].filter(Boolean).slice(0, 2).join(" • ");
+
+        rowsHtml += `
+            <tr>
+                <td>
+                    <span class="facture-num-pill" title="${escapeFactureHtml(hint)}">${escapeFactureHtml(f.numero)}</span>
+                </td>
+                <td style="white-space: nowrap; font-size: 0.85rem;">${escapeFactureHtml(formatIsoDateShortFR(f.date_emission))}</td>
+                <td>
+                    <div style="font-weight: 600; color: var(--text-main);">
+                        ${escapeFactureHtml(f.destinataire_nom || "—")}
+                        ${getFactureDestTypeBadgeHtml(f.destinataire_type)}
+                    </div>
+                    ${contactSub ? `<div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">${escapeFactureHtml(contactSub)}</div>` : ""}
+                </td>
+                <td>${summaryLines}</td>
+                <td style="text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: ${f.statut === "Annulée" ? "var(--text-muted)" : "var(--text-main)"}; ${f.statut === "Annulée" ? "text-decoration: line-through;" : ""}">
+                    ${Number(f.montant_total || 0).toFixed(2)} €
+                </td>
+                <td>${statusCellHtml}</td>
+                <td>
+                    <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
+                        <button type="button" class="btn btn-secondary btn-icon-only btn-sm" onclick="showFacturePreview('${escapeFactureHtml(f.id)}')" title="Voir / Imprimer / PDF" style="color: var(--primary);">
+                            <i data-lucide="file-text" style="width: 15px; height: 15px;"></i>
+                        </button>
+                        ${canWrite ? `
+                        <button type="button" class="btn btn-secondary btn-icon-only btn-sm" onclick="openFactureModal('${escapeFactureHtml(f.id)}')" title="Modifier la facture">
+                            <i data-lucide="edit-3" style="width: 15px; height: 15px;"></i>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-icon-only btn-sm" onclick="duplicateFacture('${escapeFactureHtml(f.id)}')" title="Dupliquer avec un nouveau numéro">
+                            <i data-lucide="copy" style="width: 15px; height: 15px;"></i>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-icon-only btn-sm" onclick="deleteFacture('${escapeFactureHtml(f.id)}')" title="Supprimer la facture" style="color: var(--danger);">
+                            <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
+                        </button>
+                        ` : ""}
+                    </div>
+                </td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = rowsHtml;
+    safeCreateIcons();
+}
+
+function populateFactureEditorPickers() {
+    // 1. Associations partenaires
+    const assocSel = document.getElementById("facture-pick-assoc");
+    if (assocSel) {
+        const assocs = [...(STATE.partnerAssociations || [])].sort((a, b) =>
+            String(a.nom || "").localeCompare(String(b.nom || ""), "fr")
+        );
+        let html = `<option value="">— Choisir une association partenaire (${assocs.length}) —</option>`;
+        assocs.forEach(a => {
+            const extra = a.contact ? ` (${a.contact})` : "";
+            html += `<option value="${escapeFactureHtml(a.id)}">${escapeFactureHtml((a.nom || "Sans nom") + extra)}</option>`;
+        });
+        assocSel.innerHTML = html;
+    }
+
+    // 2. Réservations Salle des Fêtes (pour destinataire ET pour ajout rapide de ligne)
+    const salles = [...(STATE.salleReservations || [])].sort((a, b) =>
+        String(b.date_debut || "").localeCompare(String(a.date_debut || ""))
+    );
+
+    const salleDestSel = document.getElementById("facture-pick-salle-dest");
+    if (salleDestSel) {
+        let html = `<option value="">— Choisir un locataire de la salle (${salles.length}) —</option>`;
+        salles.forEach(r => {
+            const dStr = formatIsoDateShortFR(r.date_debut);
+            const who = (r.locataire || "").trim() || (r.titre || "Locataire");
+            const obj = r.titre && r.locataire && r.titre !== r.locataire ? ` — ${r.titre}` : "";
+            const cancelTag = r.statut === "Annulée" ? " [Annulée]" : "";
+            html += `<option value="${escapeFactureHtml(r.id)}">${escapeFactureHtml(`${dStr} • ${who}${obj}${cancelTag}`)}</option>`;
+        });
+        salleDestSel.innerHTML = html;
+    }
+
+    const salleLineSel = document.getElementById("facture-quick-salle");
+    if (salleLineSel) {
+        let html = `<option value="">— Sélectionner une réservation (${salles.length}) —</option>`;
+        salles.forEach(r => {
+            const dStr = formatIsoDateShortFR(r.date_debut);
+            const who = (r.locataire || "").trim() || "Locataire";
+            const tarif = Number(r.tarif) || 0;
+            const chauf = typeof getReservationChauffageAmount === "function" ? getReservationChauffageAmount(r) : (Number(r.chauffage) || 0);
+            const total = Math.round((tarif + chauf) * 100) / 100;
+            const priceTag = total > 0 ? ` — ${total.toFixed(2)} €` : "";
+            const cancelTag = r.statut === "Annulée" ? " [Annulée]" : "";
+            html += `<option value="${escapeFactureHtml(r.id)}">${escapeFactureHtml(`${dStr} • ${who} (${r.titre || "Location"})${priceTag}${cancelTag}`)}</option>`;
+        });
+        salleLineSel.innerHTML = html;
+    }
+
+    // 3. Boissons de la réserve
+    const boissonSel = document.getElementById("facture-quick-boisson");
+    if (boissonSel) {
+        const prods = [...(STATE.produits || [])].sort((a, b) =>
+            String(a.nom_boisson || "").localeCompare(String(b.nom_boisson || ""), "fr")
+        );
+        let html = `<option value="">— Sélectionner une boisson (${prods.length}) —</option>`;
+        prods.forEach(p => {
+            const unitExtra = [p.contenance, p.unite].filter(Boolean).join(" ");
+            const nameFull = unitExtra ? `${p.nom_boisson} (${unitExtra})` : (p.nom_boisson || "Boisson");
+            const prix = Number(p.prix || 0).toFixed(2);
+            const stock = Number(p.quantite_stock ?? 0);
+            html += `<option value="${escapeFactureHtml(p.id)}">${escapeFactureHtml(`${nameFull} — ${prix} € (Stock: ${stock})`)}</option>`;
+        });
+        boissonSel.innerHTML = html;
+    }
+}
+
+function showFactureAutoDestBanner(message) {
+    const banner = document.getElementById("facture-auto-dest-banner");
+    const textEl = document.getElementById("facture-auto-dest-text");
+    if (!banner || !textEl) return;
+    if (!message) {
+        banner.style.display = "none";
+        textEl.textContent = "";
+        return;
+    }
+    textEl.textContent = message;
+    banner.style.display = "flex";
+    safeCreateIcons();
+}
+
+function openFactureModal(factureId = null) {
+    if (!hasWritePermission("factures")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    populateFactureEditorPickers();
+    showFactureAutoDestBanner("");
+
+    const existing = factureId ? (STATE.factures || []).find(f => f.id === factureId) : null;
+    const titleEl = document.getElementById("modal-facture-editor-title");
+    if (titleEl) {
+        titleEl.textContent = existing ? `Modifier la Facture N° ${existing.numero}` : "Nouvelle Facture";
+    }
+
+    document.getElementById("facture-edit-id").value = existing ? existing.id : "";
+    document.getElementById("facture-numero").value = existing ? existing.numero : generateFactureNumber();
+    document.getElementById("facture-date").value = existing ? (existing.date_emission || formatDate(new Date())) : formatDate(new Date());
+    document.getElementById("facture-statut").value = existing ? (existing.statut || "En attente") : "En attente";
+    document.getElementById("facture-moyen-payement").value = existing ? (existing.moyen_payement || "Virement") : "Virement";
+
+    document.getElementById("facture-dest-type").value = existing ? (existing.destinataire_type || "libre") : "libre";
+    document.getElementById("facture-dest-ref-id").value = existing ? (existing.destinataire_ref_id || "") : "";
+    document.getElementById("facture-dest-nom").value = existing ? (existing.destinataire_nom || "") : "";
+    document.getElementById("facture-dest-contact").value = existing ? (existing.destinataire_contact || "") : "";
+    document.getElementById("facture-dest-email").value = existing ? (existing.destinataire_email || "") : "";
+    document.getElementById("facture-dest-phone").value = existing ? (existing.destinataire_phone || "") : "";
+    document.getElementById("facture-dest-adresse").value = existing ? (existing.destinataire_adresse || "") : "";
+    document.getElementById("facture-dest-siret").value = existing ? (existing.destinataire_siret || "") : "";
+    document.getElementById("facture-commentaire").value = existing ? (existing.commentaire || "") : "";
+
+    const assocSel = document.getElementById("facture-pick-assoc");
+    const salleDestSel = document.getElementById("facture-pick-salle-dest");
+    if (assocSel) assocSel.value = (existing && existing.destinataire_type === "association") ? (existing.destinataire_ref_id || "") : "";
+    if (salleDestSel) salleDestSel.value = (existing && existing.destinataire_type === "salle") ? (existing.destinataire_ref_id || "") : "";
+
+    const qtyEl = document.getElementById("facture-quick-boisson-qty");
+    if (qtyEl) qtyEl.value = 1;
+
+    if (existing && Array.isArray(existing.lignes) && existing.lignes.length > 0) {
+        currentFactureEditorLines = existing.lignes.map(l => ({
+            description: l.description || "",
+            quantite: Number(l.quantite) || 1,
+            prix_unitaire: Number(l.prix_unitaire) || 0,
+            source_type: l.source_type || "libre",
+            source_id: l.source_id || ""
+        }));
+    } else {
+        currentFactureEditorLines = [
+            { description: "", quantite: 1, prix_unitaire: 0, source_type: "libre", source_id: "" }
+        ];
+    }
+
+    updateFactureNumberHint();
+    renderFactureEditorLines();
+    openModal("modal-facture-editor");
+    safeCreateIcons();
+}
+
+function onFacturePickAssociation(assocId) {
+    if (!assocId) return;
+    const assoc = (STATE.partnerAssociations || []).find(a => a.id === assocId);
+    if (!assoc) return;
+
+    const salleDestSel = document.getElementById("facture-pick-salle-dest");
+    if (salleDestSel) salleDestSel.value = "";
+
+    document.getElementById("facture-dest-type").value = "association";
+    document.getElementById("facture-dest-ref-id").value = assoc.id;
+    document.getElementById("facture-dest-nom").value = assoc.nom || "";
+    document.getElementById("facture-dest-contact").value = assoc.contact || "";
+    document.getElementById("facture-dest-email").value = assoc.email || "";
+    document.getElementById("facture-dest-phone").value = assoc.phone || "";
+    document.getElementById("facture-dest-adresse").value = assoc.adresse || "";
+    document.getElementById("facture-dest-siret").value = assoc.siret || "";
+
+    showFactureAutoDestBanner(`Destinataire rempli depuis les associations partenaires : ${assoc.nom}`);
+}
+
+function applySalleDestinataireToFactureForm(res, fromLineAddition = false) {
+    if (!res) return;
+
+    const assocSel = document.getElementById("facture-pick-assoc");
+    if (assocSel) assocSel.value = "";
+    const salleDestSel = document.getElementById("facture-pick-salle-dest");
+    if (salleDestSel) salleDestSel.value = res.id;
+
+    const nomLocataire = (res.locataire || "").trim() || (res.titre || "").trim();
+
+    // Si le nom du locataire correspond à une association partenaire enregistrée, enrichir les coordonnées
+    const matchedAssoc = nomLocataire
+        ? (STATE.partnerAssociations || []).find(a =>
+            (a.nom || "").trim().toLowerCase() === nomLocataire.toLowerCase()
+        )
+        : null;
+
+    document.getElementById("facture-dest-type").value = "salle";
+    document.getElementById("facture-dest-ref-id").value = res.id;
+    document.getElementById("facture-dest-nom").value = nomLocataire;
+    document.getElementById("facture-dest-contact").value = matchedAssoc?.contact || "";
+    document.getElementById("facture-dest-email").value = (res.email || "").trim() || matchedAssoc?.email || "";
+    document.getElementById("facture-dest-phone").value = (res.telephone || "").trim() || matchedAssoc?.phone || "";
+    document.getElementById("facture-dest-adresse").value = matchedAssoc?.adresse || "";
+    document.getElementById("facture-dest-siret").value = matchedAssoc?.siret || "";
+
+    const msg = fromLineAddition
+        ? `Destinataire mis à jour automatiquement depuis la réservation de la salle : ${nomLocataire}`
+        : `Destinataire rempli depuis la réservation de la salle : ${nomLocataire}`;
+    showFactureAutoDestBanner(msg);
+}
+
+function onFacturePickSalleDest(salleId) {
+    if (!salleId) return;
+    const res = (STATE.salleReservations || []).find(r => r.id === salleId);
+    if (!res) return;
+    applySalleDestinataireToFactureForm(res, false);
+}
+
+function isSinglePristineBlankLine() {
+    if (currentFactureEditorLines.length !== 1) return false;
+    const l = currentFactureEditorLines[0];
+    return !String(l.description || "").trim() && (Number(l.prix_unitaire) || 0) === 0;
+}
+
+function addFreeLineToFacture() {
+    currentFactureEditorLines.push({
+        description: "",
+        quantite: 1,
+        prix_unitaire: 0,
+        source_type: "libre",
+        source_id: ""
+    });
+    renderFactureEditorLines();
+}
+
+function addBoissonLineToFacture() {
+    const sel = document.getElementById("facture-quick-boisson");
+    const qtyEl = document.getElementById("facture-quick-boisson-qty");
+    const prodId = sel ? sel.value : "";
+    if (!prodId) {
+        alert("Veuillez sélectionner une boisson dans la réserve.");
+        return;
+    }
+    const prod = (STATE.produits || []).find(p => p.id === prodId);
+    if (!prod) return;
+
+    const qty = Math.max(0.01, Number(qtyEl?.value) || 1);
+    const unitExtra = [prod.contenance, prod.unite].filter(Boolean).join(" ");
+    const desc = unitExtra ? `${prod.nom_boisson} (${unitExtra})` : (prod.nom_boisson || "Boisson");
+
+    if (isSinglePristineBlankLine()) {
+        currentFactureEditorLines = [];
+    }
+
+    currentFactureEditorLines.push({
+        description: desc,
+        quantite: qty,
+        prix_unitaire: Number(prod.prix) || 0,
+        source_type: "boisson",
+        source_id: prod.id
+    });
+
+    if (sel) sel.value = "";
+    if (qtyEl) qtyEl.value = 1;
+    renderFactureEditorLines();
+}
+
+function addSalleLineToFacture() {
+    const sel = document.getElementById("facture-quick-salle");
+    const salleId = sel ? sel.value : "";
+    if (!salleId) {
+        alert("Veuillez sélectionner une réservation de la Salle des Fêtes.");
+        return;
+    }
+    const res = (STATE.salleReservations || []).find(r => r.id === salleId);
+    if (!res) return;
+
+    const dStart = formatIsoDateShortFR(res.date_debut);
+    const dEnd = res.date_fin && res.date_fin !== res.date_debut ? ` au ${formatIsoDateShortFR(res.date_fin)}` : "";
+    const dateRange = dEnd ? `du ${dStart}${dEnd}` : `le ${dStart}`;
+    const titre = (res.titre || "Location Salle des Fêtes").trim();
+    const tarif = Math.max(0, Number(res.tarif) || 0);
+    const chauffage = typeof getReservationChauffageAmount === "function"
+        ? Math.max(0, getReservationChauffageAmount(res))
+        : Math.max(0, Number(res.chauffage) || 0);
+
+    if (isSinglePristineBlankLine()) {
+        currentFactureEditorLines = [];
+    }
+
+    currentFactureEditorLines.push({
+        description: `Location Salle des Fêtes — ${titre} (${dateRange})`,
+        quantite: 1,
+        prix_unitaire: tarif,
+        source_type: "salle",
+        source_id: res.id
+    });
+
+    if (chauffage > 0) {
+        currentFactureEditorLines.push({
+            description: `Chauffage Salle des Fêtes — ${titre} (${dateRange})`,
+            quantite: 1,
+            prix_unitaire: chauffage,
+            source_type: "salle",
+            source_id: res.id
+        });
+    }
+
+    // Remplissage automatique du destinataire en fonction du nom de la réservation !
+    applySalleDestinataireToFactureForm(res, true);
+
+    if (res.moyen_payement) {
+        const mpEl = document.getElementById("facture-moyen-payement");
+        if (mpEl && ["Virement", "Chèque", "Espèces", "Carte Bancaire"].includes(res.moyen_payement)) {
+            mpEl.value = res.moyen_payement;
+        }
+    }
+
+    if (sel) sel.value = "";
+    renderFactureEditorLines();
+}
+
+function updateFactureLineField(idx, field, rawVal) {
+    if (!currentFactureEditorLines[idx]) return;
+    if (field === "description") {
+        currentFactureEditorLines[idx].description = rawVal;
+    } else if (field === "quantite") {
+        currentFactureEditorLines[idx].quantite = Math.max(0, Number(rawVal) || 0);
+    } else if (field === "prix_unitaire") {
+        currentFactureEditorLines[idx].prix_unitaire = Math.max(0, Number(rawVal) || 0);
+    }
+
+    const line = currentFactureEditorLines[idx];
+    const lineTotal = Math.round((Number(line.quantite) || 0) * (Number(line.prix_unitaire) || 0) * 100) / 100;
+    const totalCell = document.getElementById(`facture-line-total-${idx}`);
+    if (totalCell) totalCell.textContent = lineTotal.toFixed(2) + " €";
+
+    recalcFactureEditorTotal();
+}
+
+function removeFactureLine(idx) {
+    currentFactureEditorLines.splice(idx, 1);
+    if (currentFactureEditorLines.length === 0) {
+        currentFactureEditorLines.push({
+            description: "",
+            quantite: 1,
+            prix_unitaire: 0,
+            source_type: "libre",
+            source_id: ""
+        });
+    }
+    renderFactureEditorLines();
+}
+
+function recalcFactureEditorTotal() {
+    const total = currentFactureEditorLines.reduce((sum, l) => {
+        return sum + Math.round((Number(l.quantite) || 0) * (Number(l.prix_unitaire) || 0) * 100) / 100;
+    }, 0);
+    const totalEl = document.getElementById("facture-editor-total-display");
+    if (totalEl) totalEl.textContent = total.toFixed(2) + " €";
+    return Math.round(total * 100) / 100;
+}
+
+function renderFactureEditorLines() {
+    const tbody = document.getElementById("facture-editor-lines-body");
+    if (!tbody) return;
+
+    let html = "";
+    currentFactureEditorLines.forEach((l, idx) => {
+        const qty = Number(l.quantite) || 0;
+        const pu = Number(l.prix_unitaire) || 0;
+        const lineTotal = Math.round(qty * pu * 100) / 100;
+        let srcTag = "";
+        if (l.source_type === "boisson") {
+            srcTag = `<span class="facture-source-badge is-boisson" style="margin: 0 0 4px 0;">Boisson réserve</span>`;
+        } else if (l.source_type === "salle") {
+            srcTag = `<span class="facture-source-badge is-salle" style="margin: 0 0 4px 0;">Salle des Fêtes</span>`;
+        }
+
+        html += `
+            <tr>
+                <td>
+                    ${srcTag}
+                    <input type="text" value="${escapeFactureHtml(l.description)}" placeholder="Ex: Location salle, boissons, prestation..." oninput="updateFactureLineField(${idx}, 'description', this.value)">
+                </td>
+                <td>
+                    <input type="number" value="${qty}" min="0" step="any" style="text-align: center;" oninput="updateFactureLineField(${idx}, 'quantite', this.value)">
+                </td>
+                <td>
+                    <input type="number" value="${pu}" min="0" step="0.01" style="text-align: right;" oninput="updateFactureLineField(${idx}, 'prix_unitaire', this.value)">
+                </td>
+                <td id="facture-line-total-${idx}" style="text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                    ${lineTotal.toFixed(2)} €
+                </td>
+                <td style="text-align: center;">
+                    <button type="button" class="btn btn-secondary btn-icon-only btn-sm" onclick="removeFactureLine(${idx})" title="Supprimer cette ligne" style="color: var(--danger);">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = html;
+    recalcFactureEditorTotal();
+    safeCreateIcons();
+}
+
+async function saveFacture(e, openPreviewAfter = false) {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    if (!hasWritePermission("factures")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+
+    const editId = document.getElementById("facture-edit-id").value.trim();
+    const numero = document.getElementById("facture-numero").value.trim() || generateFactureNumber(new Date(), editId || null);
+    const dateEmission = document.getElementById("facture-date").value || formatDate(new Date());
+    const destNom = document.getElementById("facture-dest-nom").value.trim();
+
+    if (!destNom) {
+        alert("Veuillez renseigner le nom du destinataire.");
+        document.getElementById("facture-dest-nom")?.focus();
+        return;
+    }
+
+    // Vérification d'unicité du numéro
+    const duplicateNum = (STATE.factures || []).find(f => String(f.numero || "").trim() === numero && f.id !== editId);
+    if (duplicateNum) {
+        alert(`Le numéro de facture "${numero}" existe déjà. Cliquez sur le bouton d'actualisation à côté du numéro pour obtenir un nouveau numéro unique AAMMJJHHMM.`);
+        return;
+    }
+
+    const validLines = currentFactureEditorLines
+        .map(l => {
+            const desc = String(l.description || "").trim();
+            const qty = Math.max(0, Number(l.quantite) || 0);
+            const pu = Math.max(0, Number(l.prix_unitaire) || 0);
+            const total = Math.round(qty * pu * 100) / 100;
+            return {
+                description: desc,
+                quantite: qty,
+                prix_unitaire: pu,
+                total,
+                source_type: l.source_type || "libre",
+                source_id: l.source_id || ""
+            };
+        })
+        .filter(l => l.description.length > 0 || l.total > 0);
+
+    if (validLines.length === 0) {
+        alert("Veuillez ajouter au moins une ligne à facturer.");
+        return;
+    }
+
+    const montantTotal = Math.round(validLines.reduce((acc, l) => acc + l.total, 0) * 100) / 100;
+    const existing = editId ? (STATE.factures || []).find(f => f.id === editId) : null;
+    const id = editId || (`fac-${numero}-${Math.random().toString(36).slice(2, 6)}`);
+
+    const record = normalizeFactureRecord({
+        id,
+        numero,
+        date_emission: dateEmission,
+        exercice: existing?.exercice || STATE.currentPeriod || String(new Date().getFullYear()),
+        titre_document: existing?.titre_document || "FACTURE",
+        statut: document.getElementById("facture-statut").value || "En attente",
+        moyen_payement: document.getElementById("facture-moyen-payement").value || "Virement",
+        destinataire_type: document.getElementById("facture-dest-type").value || "libre",
+        destinataire_ref_id: document.getElementById("facture-dest-ref-id").value || "",
+        destinataire_nom: destNom,
+        destinataire_contact: document.getElementById("facture-dest-contact").value.trim(),
+        destinataire_email: document.getElementById("facture-dest-email").value.trim(),
+        destinataire_phone: document.getElementById("facture-dest-phone").value.trim(),
+        destinataire_adresse: document.getElementById("facture-dest-adresse").value.trim(),
+        destinataire_siret: document.getElementById("facture-dest-siret").value.trim(),
+        lignes: validLines,
+        montant_total: montantTotal,
+        commentaire: document.getElementById("facture-commentaire").value.trim(),
+        created_at: existing?.created_at || new Date().toISOString(),
+        updated_at: new Date().toISOString()
+    });
+
+    const nextList = [...(STATE.factures || [])];
+    const idx = nextList.findIndex(f => f.id === id);
+    if (idx >= 0) nextList[idx] = record;
+    else nextList.push(record);
+
+    try {
+        await persistFacturesList(nextList);
+        closeModal("modal-facture-editor");
+        renderFacturesTab();
+        if (openPreviewAfter) {
+            showFacturePreview(record.id);
+        }
+    } catch (err) {
+        console.error("Erreur enregistrement facture:", err);
+        alert("Erreur lors de l'enregistrement de la facture : " + (err.message || err));
+    }
+}
+
+function duplicateFacture(factureId) {
+    if (!hasWritePermission("factures")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+    const source = (STATE.factures || []).find(f => f.id === factureId);
+    if (!source) return;
+
+    openFactureModal(null);
+    const titleEl = document.getElementById("modal-facture-editor-title");
+    if (titleEl) titleEl.textContent = `Dupliquer la Facture N° ${source.numero}`;
+
+    document.getElementById("facture-statut").value = "En attente";
+    document.getElementById("facture-moyen-payement").value = source.moyen_payement || "Virement";
+    document.getElementById("facture-dest-type").value = source.destinataire_type || "libre";
+    document.getElementById("facture-dest-ref-id").value = source.destinataire_ref_id || "";
+    document.getElementById("facture-dest-nom").value = source.destinataire_nom || "";
+    document.getElementById("facture-dest-contact").value = source.destinataire_contact || "";
+    document.getElementById("facture-dest-email").value = source.destinataire_email || "";
+    document.getElementById("facture-dest-phone").value = source.destinataire_phone || "";
+    document.getElementById("facture-dest-adresse").value = source.destinataire_adresse || "";
+    document.getElementById("facture-dest-siret").value = source.destinataire_siret || "";
+    document.getElementById("facture-commentaire").value = source.commentaire || "";
+
+    const assocSel = document.getElementById("facture-pick-assoc");
+    const salleDestSel = document.getElementById("facture-pick-salle-dest");
+    if (assocSel) assocSel.value = source.destinataire_type === "association" ? (source.destinataire_ref_id || "") : "";
+    if (salleDestSel) salleDestSel.value = source.destinataire_type === "salle" ? (source.destinataire_ref_id || "") : "";
+
+    currentFactureEditorLines = (source.lignes || []).map(l => ({
+        description: l.description || "",
+        quantite: Number(l.quantite) || 1,
+        prix_unitaire: Number(l.prix_unitaire) || 0,
+        source_type: l.source_type || "libre",
+        source_id: l.source_id || ""
+    }));
+    if (currentFactureEditorLines.length === 0) {
+        currentFactureEditorLines.push({ description: "", quantite: 1, prix_unitaire: 0, source_type: "libre", source_id: "" });
+    }
+    renderFactureEditorLines();
+}
+
+async function toggleFactureStatutQuick(factureId) {
+    if (!hasWritePermission("factures")) return;
+    const nextList = [...(STATE.factures || [])];
+    const idx = nextList.findIndex(f => f.id === factureId);
+    if (idx < 0) return;
+
+    const currentStatut = nextList[idx].statut || "En attente";
+    const nextStatut = currentStatut === "Payée" ? "En attente" : "Payée";
+    nextList[idx] = {
+        ...nextList[idx],
+        statut: nextStatut,
+        updated_at: new Date().toISOString()
+    };
+
+    try {
+        await persistFacturesList(nextList);
+        renderFacturesTab();
+    } catch (err) {
+        console.error("Erreur mise à jour statut facture:", err);
+        alert("Impossible de modifier le statut : " + (err.message || err));
+    }
+}
+
+async function deleteFacture(factureId) {
+    if (!hasWritePermission("factures")) {
+        alert("Action non autorisée (lecture seule).");
+        return;
+    }
+    const target = (STATE.factures || []).find(f => f.id === factureId);
+    if (!target) return;
+    if (!confirm(`Voulez-vous vraiment supprimer la facture N° ${target.numero} (${target.destinataire_nom}) ?`)) {
+        return;
+    }
+    const nextList = (STATE.factures || []).filter(f => f.id !== factureId);
+    try {
+        await persistFacturesList(nextList);
+        renderFacturesTab();
+    } catch (err) {
+        console.error("Erreur suppression facture:", err);
+        alert("Erreur lors de la suppression : " + (err.message || err));
+    }
+}
+
+/**
+ * Aperçu officiel de la facture reprenant le modèle graphique du Partage du Matériel.
+ */
+function showFacturePreview(factureId) {
+    const f = (STATE.factures || []).find(item => item.id === factureId);
+    if (!f) return;
+
+    currentPreviewFactureId = f.id;
+    const emitter = getEmitterInfo();
+    const logoSrc = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.41";
+    const dateLong = formatIsoDateLongFR(f.date_emission);
+    const totalAmt = Number(f.montant_total || 0);
+
+    const previewTitle = document.getElementById("modal-facture-preview-title");
+    if (previewTitle) {
+        previewTitle.textContent = `Facture N° ${f.numero} — ${f.destinataire_nom}`;
+    }
+
+    const editBtn = document.getElementById("btn-facture-preview-edit");
+    if (editBtn) {
+        editBtn.style.display = hasWritePermission("factures") ? "inline-flex" : "none";
+    }
+
+    // Couleurs du bandeau de statut (modèle Partage du Matériel)
+    let statusBoxBg = "#fef3c7";
+    let statusBoxBorder = "#f59e0b";
+    let statusBoxTextColor = "#92400e";
+    let statusTextHeader = `MONTANT TOTAL À PAYER : ${totalAmt.toFixed(2)} €`;
+    let statusPillColor = "#d97706";
+    let statusLabelUpper = "EN ATTENTE DE PAIEMENT";
+
+    if (f.statut === "Payée") {
+        statusBoxBg = "#d1fae5";
+        statusBoxBorder = "#10b981";
+        statusBoxTextColor = "#065f46";
+        statusTextHeader = `MONTANT TOTAL ACQUITTÉ : ${totalAmt.toFixed(2)} €`;
+        statusPillColor = "#059669";
+        statusLabelUpper = "PAYÉE";
+    } else if (f.statut === "Annulée") {
+        statusBoxBg = "#fee2e2";
+        statusBoxBorder = "#ef4444";
+        statusBoxTextColor = "#991b1b";
+        statusTextHeader = `FACTURE ANNULÉE — ${totalAmt.toFixed(2)} €`;
+        statusPillColor = "#dc2626";
+        statusLabelUpper = "ANNULÉE";
+    }
+
+    const destEyebrow = f.destinataire_type === "association"
+        ? "Association Partenaire Destinataire"
+        : (f.destinataire_type === "salle" ? "Locataire Salle des Fêtes" : "Destinataire");
+    const destIcon = f.destinataire_type === "association" ? "🏢" : (f.destinataire_type === "salle" ? "🏛️" : "👤");
+
+    let linesRowsHtml = "";
+    (f.lignes || []).forEach(l => {
+        const qty = Number(l.quantite) || 0;
+        const pu = Number(l.prix_unitaire) || 0;
+        const tot = Math.round(qty * pu * 100) / 100;
+        linesRowsHtml += `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td style="padding: 10px; font-weight: 600; color: #0f172a;">${escapeFactureHtml(l.description)}</td>
+                <td style="padding: 10px; text-align: center; font-weight: 700; color: #475569;">${qty}</td>
+                <td style="padding: 10px; text-align: right; color: #334155; white-space: nowrap;">${pu.toFixed(2)} €</td>
+                <td style="padding: 10px; text-align: right; font-weight: 700; color: #0f172a; white-space: nowrap;">${tot.toFixed(2)} €</td>
+            </tr>
+        `;
+    });
+
+    if (!linesRowsHtml) {
+        linesRowsHtml = `<tr><td colspan="4" style="padding: 12px; text-align: center; color: #64748b;">Aucune prestation renseignée.</td></tr>`;
+    }
+
+    const destDetailsHtml = [
+        f.destinataire_contact ? `<div>👤 <strong>Contact :</strong> ${escapeFactureHtml(f.destinataire_contact)}</div>` : "",
+        f.destinataire_email ? `<div>✉️ <strong>Email :</strong> ${escapeFactureHtml(f.destinataire_email)}</div>` : "",
+        f.destinataire_phone ? `<div>📞 <strong>Tél :</strong> ${escapeFactureHtml(f.destinataire_phone)}</div>` : "",
+        f.destinataire_adresse ? `<div>📍 <strong>Adresse :</strong> ${escapeFactureHtml(f.destinataire_adresse)}</div>` : "",
+        f.destinataire_siret ? `<div style="grid-column: 1 / -1;">🏢 <strong>SIRET / RNA :</strong> ${escapeFactureHtml(f.destinataire_siret)}</div>` : ""
+    ].filter(Boolean).join("");
+
+    const htmlContent = `
+        <div style="background: white; color: #0f172a; padding: 28px; border-radius: 8px; font-family: system-ui, -apple-system, sans-serif;">
+            <!-- Header with Logo and Emitter Info (Modèle Partage du Matériel) -->
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 2px solid #4338ca; padding-bottom: 16px; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; gap: 16px; flex: 1; min-width: 260px;">
+                    <img src="${escapeFactureHtml(logoSrc)}" alt="Logo Foyer Rural" style="max-height: 65px; max-width: 130px; object-fit: contain;">
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="font-size: 1.25rem; font-weight: 800; color: #4338ca; line-height: 1.25;">${escapeFactureHtml(emitter.nom || "Foyer Rural d'Esnoms au Val")}</div>
+                        ${emitter.status ? `<div style="font-size: 0.8rem; color: #475569; margin-top: 2px;">${escapeFactureHtml(emitter.status)}</div>` : ""}
+                        ${emitter.adresse ? `<div style="font-size: 0.8rem; color: #475569; margin-top: 2px;">${escapeFactureHtml(emitter.adresse)}</div>` : ""}
+                        <div style="font-size: 0.8rem; color: #475569; margin-top: 2px;">
+                            ${[emitter.email, emitter.phone].filter(Boolean).map(escapeFactureHtml).join(" • ")}
+                        </div>
+                        ${emitter.siret ? `<div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">RNA / SIRET : ${escapeFactureHtml(emitter.siret)}</div>` : ""}
+                    </div>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 12px 16px; border-radius: 8px; flex: 1; max-width: 380px; min-width: 260px; box-sizing: border-box; margin-left: auto;">
+                    <div style="font-size: 1.1rem; font-weight: 800; color: #1e1b4b; text-transform: uppercase; text-align: right; letter-spacing: 0.04em;">
+                        ${escapeFactureHtml(f.titre_document || "FACTURE")}
+                    </div>
+                    <div style="font-size: 0.85rem; color: #1e293b; margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong style="color: #475569; white-space: nowrap;">N° Facture :</strong>
+                            <span style="font-weight: 800; color: #0f172a; font-family: ui-monospace, monospace; font-size: 0.92rem;">${escapeFactureHtml(f.numero)}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong style="color: #475569; white-space: nowrap;">Date d'émission :</strong>
+                            <span style="font-weight: 600; color: #0f172a;">${escapeFactureHtml(dateLong)}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong style="color: #475569; white-space: nowrap;">Exercice comptable :</strong>
+                            <span style="font-weight: 800; color: #4338ca;">${escapeFactureHtml(f.exercice)}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong style="color: #475569; white-space: nowrap;">Statut :</strong>
+                            <span style="font-weight: 800; color: ${statusPillColor}; font-size: 0.8rem;">${statusLabelUpper}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recipient Box -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 20px;">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">${destEyebrow}</div>
+                <div style="font-size: 1.08rem; font-weight: 700; color: #0f172a; margin-bottom: ${destDetailsHtml ? "8px" : "0"};">
+                    ${destIcon} ${escapeFactureHtml(f.destinataire_nom)}
+                </div>
+                ${destDetailsHtml ? `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 12px; font-size: 0.83rem; color: #334155;">${destDetailsHtml}</div>` : ""}
+            </div>
+
+            <!-- Table: Détail des Prestations -->
+            <h3 style="font-size: 0.95rem; color: #1e1b4b; margin: 0 0 10px 0; font-weight: 700;">Détail des Prestations &amp; Articles Facturés</h3>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 22px; font-size: 0.84rem;">
+                <thead>
+                    <tr style="background: #f1f5f9; color: #334155; text-align: left;">
+                        <th style="padding: 10px; border-bottom: 2px solid #cbd5e1;">Désignation / Prestation</th>
+                        <th style="padding: 10px; text-align: center; width: 90px; border-bottom: 2px solid #cbd5e1;">Quantité</th>
+                        <th style="padding: 10px; text-align: right; width: 120px; border-bottom: 2px solid #cbd5e1;">Prix Unitaire</th>
+                        <th style="padding: 10px; text-align: right; width: 120px; border-bottom: 2px solid #cbd5e1;">Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${linesRowsHtml}
+                </tbody>
+            </table>
+
+            <!-- Summary Status & Total Box (Modèle Partage du Matériel) -->
+            <div style="background: ${statusBoxBg}; border: 2px solid ${statusBoxBorder}; border-radius: 8px; padding: 18px; text-align: center; margin-bottom: 22px;">
+                <div style="font-size: 1.15rem; font-weight: 800; color: ${statusBoxTextColor};">
+                    ${statusTextHeader}
+                </div>
+                <div style="font-size: 0.83rem; color: ${statusBoxTextColor}; margin-top: 6px;">
+                    TVA non applicable, art. 293 B du CGI — Association Loi 1901 à but non lucratif.
+                    ${f.moyen_payement ? ` • Mode de règlement : <strong>${escapeFactureHtml(f.moyen_payement)}</strong>` : ""}
+                </div>
+                ${f.commentaire ? `<div style="font-size: 0.82rem; color: ${statusBoxTextColor}; margin-top: 8px; padding-top: 8px; border-top: 1px dashed ${statusBoxBorder}; font-style: italic;">${escapeFactureHtml(f.commentaire)}</div>` : ""}
+            </div>
+
+            <!-- Payment IBAN Area -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 26px;">
+                <div style="font-weight: 700; color: #1e1b4b; font-size: 0.85rem; margin-bottom: 4px;">Règlement par virement bancaire (RIB / IBAN du Foyer) :</div>
+                <div style="font-size: 0.84rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #0f172a; white-space: pre-wrap;">${escapeFactureHtml(emitter.iban || "À renseigner dans Paramètres → Coordonnées Émetteur")}</div>
+            </div>
+
+            <!-- Signatures area -->
+            <div style="display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-top: 26px; padding-top: 18px; border-top: 1px dashed #cbd5e1; font-size: 0.85rem; color: #475569;">
+                <div>
+                    <div style="font-weight: 700; color: #0f172a;">Pour le ${escapeFactureHtml(emitter.nom || "Foyer Rural")}</div>
+                    <div>Le Trésorier / Le Président</div>
+                    <small style="color: #94a3b8;">Signature &amp; Cachet</small>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-weight: 700; color: #0f172a;">Pour ${escapeFactureHtml(f.destinataire_nom)}</div>
+                    <div>Signature &amp; Mention « Bon pour accord »</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const container = document.getElementById("facture-printable-content");
+    if (container) container.innerHTML = htmlContent;
+    openModal("modal-facture-preview");
+    safeCreateIcons();
+}
+
+function editCurrentPreviewFacture() {
+    if (!currentPreviewFactureId) return;
+    const id = currentPreviewFactureId;
+    closeModal("modal-facture-preview");
+    openFactureModal(id);
+}
+
+function downloadFacturePDF() {
+    const f = (STATE.factures || []).find(item => item.id === currentPreviewFactureId);
+    const num = f ? f.numero : generateFactureNumber();
+    const filename = `Facture_${num}.pdf`;
+    generatePDFFromElement("facture-printable-content", filename);
+}
+
+function sendFactureByEmail() {
+    const f = (STATE.factures || []).find(item => item.id === currentPreviewFactureId);
+    if (!f) return;
+
+    const filename = `Facture_${f.numero}.pdf`;
+    const destNom = f.destinataire_nom || "Client";
+    const destEmail = f.destinataire_email || "";
+
+    generatePDFFromElement("facture-printable-content", filename, () => {
+        const subject = encodeURIComponent(`Facture N° ${f.numero} - Foyer Rural d'Esnoms au Val`);
+        const bodyText = `Bonjour ${destNom},\n\nVeuillez trouver ci-joint la facture N° ${f.numero} d'un montant de ${Number(f.montant_total || 0).toFixed(2)} € établie par le Foyer Rural d'Esnoms au Val.\n\nNOTE IMPORTANTE : Le fichier PDF "${filename}" vient d'être téléchargé sur votre appareil. Pensez à le joindre à cet e-mail avant de l'envoyer.\n\nCordialement,\nLe Foyer Rural d'Esnoms au Val`;
+        const body = encodeURIComponent(bodyText);
+        window.location.href = `mailto:${encodeURIComponent(destEmail)}?subject=${subject}&body=${body}`;
+        alert(`Le fichier PDF '${filename}' a été généré et téléchargé.\n\nVotre messagerie par défaut s'ouvre avec le destinataire (${destEmail || "à compléter"}) et le sujet préremplis.\n\nN'oubliez pas de joindre le PDF téléchargé à votre e-mail !`);
+    });
+}
+
+function appendFacturesSheetToWorkbook(wb) {
+    const factures = [...(STATE.factures || [])].sort((a, b) =>
+        String(b.numero || "").localeCompare(String(a.numero || ""))
+    );
+    const rows = [
+        [
+            "N° Facture (AAMMJJHHMM)", "Date d'émission", "Exercice", "Destinataire",
+            "Type Destinataire", "Contact", "Email", "Téléphone",
+            "Détail des lignes", "Montant Total (€)", "Statut", "Mode de règlement", "Commentaire"
+        ]
+    ];
+    factures.forEach(f => {
+        const detail = (f.lignes || [])
+            .map(l => `${l.quantite} x ${l.description} (${Number(l.prix_unitaire || 0).toFixed(2)} €)`)
+            .join(" | ");
+        rows.push([
+            f.numero || "",
+            f.date_emission || "",
+            f.exercice || "",
+            f.destinataire_nom || "",
+            f.destinataire_type === "association" ? "Association partenaire" : (f.destinataire_type === "salle" ? "Réservation Salle" : "Libre"),
+            f.destinataire_contact || "",
+            f.destinataire_email || "",
+            f.destinataire_phone || "",
+            detail,
+            Number(f.montant_total || 0),
+            f.statut || "En attente",
+            f.moyen_payement || "",
+            f.commentaire || ""
+        ]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [
+        { wch: 22 }, { wch: 15 }, { wch: 14 }, { wch: 28 },
+        { wch: 20 }, { wch: 22 }, { wch: 26 }, { wch: 16 },
+        { wch: 48 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 30 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, "Factures");
+    return factures.length;
+}
+

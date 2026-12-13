@@ -16,13 +16,13 @@
             errDiv.textContent += '\nError: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno;
         });
     </script>
-    <link rel="stylesheet" href="index.css?v=8.40">
+    <link rel="stylesheet" href="index.css?v=8.41">
     
     <!-- Favicon & PWA Icons -->
-    <link rel="icon" type="image/png" href="logo-sm.png?v=8.40">
-    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.40">
-    <link rel="manifest" href="manifest.json?v=8.40">
-    <link rel="apple-touch-icon" href="logo-192.png?v=8.40">
+    <link rel="icon" type="image/png" href="logo-sm.png?v=8.41">
+    <link rel="shortcut icon" type="image/png" href="logo-sm.png?v=8.41">
+    <link rel="manifest" href="manifest.json?v=8.41">
+    <link rel="apple-touch-icon" href="logo-192.png?v=8.41">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>
@@ -35,7 +35,7 @@
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js?v=8.40')
+                navigator.serviceWorker.register('sw.js?v=8.41')
                     .then(reg => {
                         console.log('Service Worker registered successfully!', reg);
                         reg.update();
@@ -51,7 +51,7 @@
     <!-- SheetJS CDN for Excel (.xlsx) Import/Export -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- Lucide Icons (Local Bundle) -->
-    <script src="lucide.min.js?v=8.40"></script>
+    <script src="lucide.min.js?v=8.41"></script>
     <!-- Supabase JS Client v2 (100% Cloud Backend) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -60,7 +60,7 @@
     <div id="login-screen" style="display: flex;">
         <div class="login-box">
             <div class="login-header">
-                <img src="logo-192.png?v=8.40" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
+                <img src="logo-192.png?v=8.41" alt="Logo" class="login-logo" width="64" height="64" loading="eager" decoding="async" style="width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px;" id="login-logo-img">
                 <h2>Foyer Rural d'Esnoms au Val</h2>
                 <p>Espace d'Administration Sécurisé</p>
             </div>
@@ -90,7 +90,7 @@
                 <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
             </button>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <img id="mobile-header-logo" src="logo-sm.png?v=8.40" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
+                <img id="mobile-header-logo" src="logo-sm.png?v=8.41" alt="Logo Foyer Rural" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; object-fit: contain; border-radius: 4px;" />
                 <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Foyer Rural</span>
             </div>
             <div style="width: 36px;"></div>
@@ -103,7 +103,7 @@
         <aside class="sidebar">
             <div class="logo-container" style="border-bottom: none; padding-bottom: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
                 <div class="logo-details" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
-                    <img id="sidebar-logo" src="logo-sm.png?v=8.40" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
+                    <img id="sidebar-logo" src="logo-sm.png?v=8.41" alt="Logo Foyer Rural" width="32" height="32" loading="eager" decoding="async" style="width: 32px; height: 32px; object-fit: contain; border-radius: 4px;" />
                     <span class="logo-title" style="white-space: nowrap;">Foyer Rural d'Esnoms au Val</span>
                 </div>
                 <!-- Sidebar Toggle Button (Inside Sidebar Logo Container) -->
@@ -134,6 +134,7 @@
                     <li><a class="nav-item" data-tab="tennis"><i data-lucide="calendar"></i> Réservation Tennis</a></li>
                     <li><a class="nav-item" data-tab="salle"><i data-lucide="building-2"></i> Salle des Fêtes</a></li>
                     <li><a class="nav-item" data-tab="comptabilite"><i data-lucide="dollar-sign"></i> Comptabilité</a></li>
+                    <li><a class="nav-item" data-tab="factures"><i data-lucide="receipt"></i> Factures</a></li>
                     <li><a class="nav-item" data-tab="bilan"><i data-lucide="bar-chart-3"></i> Bilan Financier</a></li>
                     <li><a class="nav-item" data-tab="manifestations"><i data-lucide="sparkles"></i> Manifestations</a></li>
                     <li><a class="nav-item" data-tab="reserve"><i data-lucide="beer"></i> Boissons & Réserve</a></li>
@@ -574,6 +575,99 @@
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: FACTURES -->
+            <section id="tab-factures" class="tab-pane">
+                <div class="content-header">
+                    <div class="header-title">
+                        <h1>Factures &amp; Historique</h1>
+                        <p>Créez vos factures officielles (numérotation unique AAMMJJHHMM), consultez l'historique, imprimez ou exportez en PDF.</p>
+                    </div>
+                    <div class="header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <button type="button" class="btn btn-secondary" onclick="exportCurrentTabToExcel('factures')" style="padding: 7px 14px; font-weight: 600; font-size: 0.85rem;" title="Exporter l'historique des factures (Excel .xlsx)">
+                            <i data-lucide="file-spreadsheet" style="width: 16px; height: 16px;"></i> Export Excel (.xlsx)
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="openFactureModal()">
+                            <i data-lucide="plus-circle"></i> Nouvelle Facture
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPIs Factures -->
+                <div class="dashboard-metrics" style="margin-bottom: 24px;">
+                    <div class="glass-panel metric-card primary">
+                        <div class="metric-info">
+                            <h3>Factures émises</h3>
+                            <div class="metric-value" id="factures-kpi-count">0</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="receipt"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card secondary">
+                        <div class="metric-info">
+                            <h3>Total facturé</h3>
+                            <div class="metric-value" id="factures-kpi-total">0.00 €</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="coins"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card success">
+                        <div class="metric-info">
+                            <h3>Factures payées</h3>
+                            <div class="metric-value" id="factures-kpi-paid">0.00 €</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="check-circle-2"></i></div>
+                    </div>
+                    <div class="glass-panel metric-card warning">
+                        <div class="metric-info">
+                            <h3>En attente</h3>
+                            <div class="metric-value" id="factures-kpi-pending">0.00 €</div>
+                        </div>
+                        <div class="metric-icon"><i data-lucide="clock"></i></div>
+                    </div>
+                </div>
+
+                <!-- Historique des Factures -->
+                <div class="glass-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+                        <h2 style="margin: 0; font-size: 1.1rem;">Historique des Factures</h2>
+                        <span id="factures-filtered-count" style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">0 facture</span>
+                    </div>
+
+                    <div class="factures-filters">
+                        <input type="text" id="search-factures" placeholder="Rechercher par n°, destinataire, boisson, salle..." oninput="renderFacturesTab()">
+                        <select id="filter-factures-statut" onchange="renderFacturesTab()">
+                            <option value="">Tous les statuts</option>
+                            <option value="En attente">En attente</option>
+                            <option value="Payée">Payée</option>
+                            <option value="Annulée">Annulée</option>
+                        </select>
+                        <select id="filter-factures-type" onchange="renderFacturesTab()">
+                            <option value="">Tous les destinataires</option>
+                            <option value="association">Associations partenaires</option>
+                            <option value="salle">Réservations Salle</option>
+                            <option value="libre">Saisie libre</option>
+                        </select>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>N° Facture</th>
+                                    <th>Date</th>
+                                    <th>Destinataire</th>
+                                    <th>Éléments facturés</th>
+                                    <th style="text-align: right;">Montant</th>
+                                    <th>Statut</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="factures-table-body">
+                                <!-- Dynamic invoices list -->
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -1263,13 +1357,13 @@
                     <!-- Version & Release Info Panel -->
                     <div class="glass-panel" style="grid-column: 1 / -1; display: flex; gap: 24px; align-items: flex-start; padding: 24px;">
                         <div style="background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-family: monospace; font-size: 1.1rem; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-                            v8.40
+                            v8.41
                         </div>
                         <div style="flex: 1;">
                             <h2 style="margin-top: 0; margin-bottom: 6px; font-size: 1.15rem; font-weight: 600; color: var(--text-main);">Version & Dernières Modifications</h2>
-                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 11 décembre 2026</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Mise à jour : 13 décembre 2026</div>
                             <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem; line-height: 1.5;">
-                                📊 <strong>Export Excel ciblé par onglet &amp; Raccourci Salle (v8.40)</strong> : Le bouton <em>Export Excel (.xlsx)</em> des onglets (<em>Salle des Fêtes</em>, <em>Comptabilité</em>, <em>Bilan Financier</em>, <em>Manifestations</em>) exporte désormais uniquement les données de l'onglet affiché ; seul l'export des <em>Paramètres</em> génère le classeur complet multi-onglets. Sur le <em>Tableau de bord</em>, le bouton d'export a été remplacé par un raccourci direct <strong>Réserver la Salle</strong>.
+                                🧾 <strong>Nouvel onglet Factures &amp; Historique (v8.41)</strong> : Création et suivi complet des factures officielles basées sur le modèle du partage du matériel, avec numérotation unique automatique au format <code>AAMMJJHHMM</code>, sélection du destinataire depuis les associations partenaires ou les réservations de la Salle des Fêtes, ajout rapide de prestations libres, boissons de la réserve ou locations de salle (avec remplissage automatique du destinataire), export PDF / impression, envoi par e-mail et synchronisation temps réel Supabase.
                             </p>
                             <button type="button" class="btn btn-secondary" onclick="forceAppCachePurge()" style="margin-top: 12px; font-size: 0.82rem; padding: 6px 12px; gap: 6px;" title="Vider le cache du téléphone et forcer le rechargement immédiat">
                                 <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Forcer la mise à jour & Vider le cache mobile
@@ -2052,6 +2146,14 @@
                                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
                                             <span>Comptabilité</span>
                                             <select class="profile-perm-select" data-tab="comptabilite" style="width: auto; padding: 4px 8px;">
+                                                <option value="lecture/ecriture">Lecture/Écriture</option>
+                                                <option value="lecture seule">Lecture Seule</option>
+                                                <option value="masqué">Masqué</option>
+                                            </select>
+                                        </div>
+                                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
+                                            <span>Factures</span>
+                                            <select class="profile-perm-select" data-tab="factures" style="width: auto; padding: 4px 8px;">
                                                 <option value="lecture/ecriture">Lecture/Écriture</option>
                                                 <option value="lecture seule">Lecture Seule</option>
                                                 <option value="masqué">Masqué</option>
@@ -3287,9 +3389,227 @@
         </div>
     </div>
 
+    <!-- MODAL: ÉDITEUR DE FACTURE (CRÉATION / MODIFICATION) -->
+    <div id="modal-facture-editor" class="modal-overlay">
+        <div class="modal-content" style="max-width: 880px;">
+            <div class="modal-header">
+                <h2 id="modal-facture-editor-title">Nouvelle Facture</h2>
+                <button type="button" class="modal-close" onclick="closeModal('modal-facture-editor')">&times;</button>
+            </div>
+            <form id="form-facture-editor" onsubmit="saveFacture(event, false)">
+                <input type="hidden" id="facture-edit-id">
+                <input type="hidden" id="facture-dest-type" value="libre">
+                <input type="hidden" id="facture-dest-ref-id" value="">
+
+                <!-- Bloc 1 : Numéro & Métadonnées -->
+                <div class="facture-section-box">
+                    <div class="facture-section-title">
+                        <span>Informations de la Facture</span>
+                        <span id="facture-num-hint" style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted);">Format AAMMJJHHMM</span>
+                    </div>
+                    <div class="facture-meta-grid">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-numero">N° Facture (AAMMJJHHMM) *</label>
+                            <div style="display: flex; gap: 6px; align-items: center;">
+                                <input type="text" id="facture-numero" required maxlength="14" style="font-family: ui-monospace, monospace; font-weight: 700; color: var(--primary);" oninput="updateFactureNumberHint()">
+                                <button type="button" class="btn btn-secondary btn-icon-only btn-sm" onclick="refreshFactureNumberInput()" title="Actualiser le numéro à l'heure actuelle (AAMMJJHHMM)" style="flex-shrink: 0;">
+                                    <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-date">Date d'émission *</label>
+                            <input type="date" id="facture-date" required>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-statut">Statut</label>
+                            <select id="facture-statut">
+                                <option value="En attente">En attente</option>
+                                <option value="Payée">Payée</option>
+                                <option value="Annulée">Annulée</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-moyen-payement">Mode de règlement</label>
+                            <select id="facture-moyen-payement">
+                                <option value="Virement">Virement</option>
+                                <option value="Chèque">Chèque</option>
+                                <option value="Espèces">Espèces</option>
+                                <option value="Carte Bancaire">Carte Bancaire</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bloc 2 : Destinataire -->
+                <div class="facture-section-box">
+                    <div class="facture-section-title">
+                        <span>Destinataire</span>
+                        <span style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted);">Sélection rapide ou saisie libre</span>
+                    </div>
+
+                    <div class="facture-picker-grid">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-pick-assoc">🏢 Depuis Associations partenaires</label>
+                            <select id="facture-pick-assoc" onchange="onFacturePickAssociation(this.value)">
+                                <option value="">— Choisir une association partenaire —</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-pick-salle-dest">🏛️ Depuis Réservations Salle des Fêtes</label>
+                            <select id="facture-pick-salle-dest" onchange="onFacturePickSalleDest(this.value)">
+                                <option value="">— Choisir un locataire de la salle —</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="facture-dest-grid">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-dest-nom">Nom / Association / Locataire *</label>
+                            <input type="text" id="facture-dest-nom" required placeholder="Ex: Comité des Fêtes ou M. Dupont">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-dest-contact">Responsable / Contact</label>
+                            <input type="text" id="facture-dest-contact" placeholder="Ex: M. Jean Lefèvre">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-dest-email">Adresse e-mail</label>
+                            <input type="email" id="facture-dest-email" placeholder="contact@exemple.fr">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-dest-phone">Téléphone</label>
+                            <input type="text" id="facture-dest-phone" placeholder="06 XX XX XX XX">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-dest-adresse">Adresse postale</label>
+                            <input type="text" id="facture-dest-adresse" placeholder="Rue, Code postal, Ville">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="facture-dest-siret">N° SIRET / RNA (optionnel)</label>
+                            <input type="text" id="facture-dest-siret" placeholder="Ex: W521001234">
+                        </div>
+                    </div>
+
+                    <div id="facture-auto-dest-banner" class="facture-auto-banner">
+                        <i data-lucide="check-circle-2" style="width: 15px; height: 15px; flex-shrink: 0;"></i>
+                        <span id="facture-auto-dest-text"></span>
+                    </div>
+                </div>
+
+                <!-- Bloc 3 : Éléments à facturer -->
+                <div class="facture-section-box">
+                    <div class="facture-section-title">
+                        <span>Éléments à facturer</span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="addFreeLineToFacture()" style="display: inline-flex; align-items: center; gap: 5px;">
+                            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Ajouter une ligne libre
+                        </button>
+                    </div>
+
+                    <div class="facture-quick-add-grid">
+                        <div class="facture-quick-add-card">
+                            <label for="facture-quick-boisson">🍺 Ajouter depuis les Boissons de la réserve</label>
+                            <div class="facture-quick-add-row">
+                                <select id="facture-quick-boisson">
+                                    <option value="">— Sélectionner une boisson —</option>
+                                </select>
+                                <input type="number" id="facture-quick-boisson-qty" value="1" min="1" step="1" style="width: 68px; text-align: center;" title="Quantité">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="addBoissonLineToFacture()" style="white-space: nowrap;">
+                                    <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Ajouter
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="facture-quick-add-card">
+                            <label for="facture-quick-salle">🏛️ Ajouter depuis Réservations Salle <span style="font-weight: 500; color: var(--primary);">(remplit le destinataire)</span></label>
+                            <div class="facture-quick-add-row">
+                                <select id="facture-quick-salle">
+                                    <option value="">— Sélectionner une réservation —</option>
+                                </select>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="addSalleLineToFacture()" style="white-space: nowrap;">
+                                    <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Ajouter
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="facture-lines-table">
+                            <thead>
+                                <tr>
+                                    <th>Désignation / Prestation</th>
+                                    <th style="width: 85px; text-align: center;">Qté</th>
+                                    <th style="width: 120px; text-align: right;">Prix Unit. (€)</th>
+                                    <th style="width: 110px; text-align: right;">Total (€)</th>
+                                    <th style="width: 44px; text-align: center;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="facture-editor-lines-body">
+                                <!-- Dynamic editable invoice lines -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="facture-total-bar">
+                        <div style="font-size: 0.8rem; color: #475569;">
+                            TVA non applicable, art. 293 B du CGI.
+                        </div>
+                        <div style="display: flex; align-items: baseline; gap: 10px;">
+                            <span style="font-weight: 700; color: #1e1b4b; font-size: 0.9rem;">TOTAL TTC :</span>
+                            <span id="facture-editor-total-display" class="facture-total-amount">0.00 €</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bloc 4 : Commentaire / Mentions complémentaires -->
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="facture-commentaire">Note / Mention complémentaire (optionnel)</label>
+                    <textarea id="facture-commentaire" rows="2" placeholder="Ex: Règlement souhaité sous 30 jours, détails complémentaires..."></textarea>
+                </div>
+
+                <div class="modal-footer" style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('modal-facture-editor')">Annuler</button>
+                    <button type="submit" class="btn btn-secondary" style="font-weight: 600;">
+                        <i data-lucide="save"></i> Enregistrer
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveFacture(event, true)">
+                        <i data-lucide="file-text"></i> Enregistrer &amp; Voir / PDF
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: APERÇU OFFICIEL & EXPORT PDF FACTURE (MODÈLE PARTAGE DU MATÉRIEL) -->
+    <div id="modal-facture-preview" class="modal-overlay">
+        <div class="modal-content" style="max-width: 850px;">
+            <div class="modal-header">
+                <h2 id="modal-facture-preview-title">Facture Officielle</h2>
+                <button type="button" class="modal-close" onclick="closeModal('modal-facture-preview')">&times;</button>
+            </div>
+            <div id="facture-printable-content" class="invoice-printable" style="padding: 12px; background: rgba(255,255,255,0.03); border-radius: var(--border-radius); font-size: 0.9rem;">
+                <!-- Dynamic Official Invoice Content generated by JavaScript -->
+            </div>
+            <div class="modal-footer" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('modal-facture-preview')">Fermer</button>
+                <button type="button" class="btn btn-secondary" id="btn-facture-preview-edit" onclick="editCurrentPreviewFacture()">
+                    <i data-lucide="edit-3"></i> Modifier
+                </button>
+                <button type="button" class="btn btn-primary" onclick="downloadFacturePDF()">
+                    <i data-lucide="download"></i> Télécharger PDF
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="window.print()">
+                    <i data-lucide="printer"></i> Imprimer
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="sendFactureByEmail()" style="background: #4338ca; color: white; border: none; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                    <i data-lucide="mail"></i> Envoyer par Mail
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Expense Category Hover Popover -->
     <div id="expense-category-popover" class="category-popover"></div>
 
-    <script src="app.js?v=8.40"></script>
+    <script src="app.js?v=8.41"></script>
 </body>
 </html>
