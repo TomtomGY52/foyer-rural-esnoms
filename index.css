@@ -980,6 +980,14 @@ body {
     background-color: var(--danger-hover);
 }
 
+.btn-warning {
+    background-color: #d97706;
+    color: white;
+}
+.btn-warning:hover {
+    background-color: #b45309;
+}
+
 .btn-icon-only {
     padding: 8px;
     border-radius: 6px;

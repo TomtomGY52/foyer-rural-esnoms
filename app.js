@@ -1,6 +1,6 @@
 // ============================================================================
 // Safe Lucide icon rendering helper
-const APP_VERSION = "8.42";
+const APP_VERSION = "8.43";
 
 function safeCreateIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -889,7 +889,7 @@ function startSupabaseSync() {
                 localStorage.setItem("foyer_hidden_tabs", JSON.stringify(normalizedHidden));
             }
 
-            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
+            const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.43";
             const opacity = localStorage.getItem("foyer_logo_opacity") !== null ? 
                 Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
             renderLogo(logoUrl, opacity);
@@ -1691,6 +1691,7 @@ const MODAL_TAB_MAP = {
     'modal-fete-stand': 'manifestations',
     'modal-fete-receipt': 'manifestations',
     'modal-fete-expense': 'manifestations',
+    'modal-pick-manif-expense': 'manifestations',
     'modal-fete-partner': 'manifestations',
     'modal-fete-viewer': 'manifestations'
 };
@@ -8395,6 +8396,10 @@ function deleteFeteReceipt(id) {
 
 // --- EXPENSES CRUD & HANDLERS ---
 function openFeteExpenseModal() {
+    const feteExpenseCat = document.getElementById("fete-expense-cat");
+    if (feteExpenseCat && feteExpenseCat.options.length === 0) {
+        populateSelectOptions();
+    }
     document.getElementById("form-fete-expense").reset();
     document.getElementById("fete-expense-id").value = "";
     document.getElementById("fete-expense-date").value = new Date().toISOString().split('T')[0];
@@ -8426,6 +8431,95 @@ function openFeteExpenseModal() {
 function openManifestationExpenseModalDirectly(id) {
     activeManifestationId = id;
     openFeteExpenseModal();
+}
+
+function openDashboardManifExpensePicker() {
+    if (!hasWritePermission("manifestations")) {
+        alert("Vous n'avez pas la permission d'ajouter une dépense de manifestation.");
+        return;
+    }
+
+    const manifs = Array.isArray(STATE.manifestations) ? STATE.manifestations : [];
+    if (manifs.length === 0) {
+        alert("Aucune manifestation enregistrée. Créez d'abord une manifestation dans l'onglet Manifestations.");
+        return;
+    }
+
+    const select = document.getElementById("pick-manif-expense-select");
+    if (!select) return;
+
+    select.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "— Choisir une manifestation —";
+    select.appendChild(placeholder);
+
+    const currentPeriod = STATE.currentPeriod;
+    const inPeriod = manifs
+        .filter(m => !m.date_debut || isDateInPeriod(m.date_debut, currentPeriod))
+        .slice()
+        .sort((a, b) => (a.date_debut || "").localeCompare(b.date_debut || ""));
+    const otherPeriod = manifs
+        .filter(m => m.date_debut && !isDateInPeriod(m.date_debut, currentPeriod))
+        .slice()
+        .sort((a, b) => (b.date_debut || "").localeCompare(a.date_debut || ""));
+
+    const formatManifOptionLabel = (m) => {
+        const name = m.nom || "Manifestation sans nom";
+        if (m.date_debut) {
+            return `${name} (${formatIsoDateShortFR(m.date_debut)})`;
+        }
+        return name;
+    };
+
+    if (inPeriod.length > 0 && otherPeriod.length > 0) {
+        const grpCurrent = document.createElement("optgroup");
+        grpCurrent.label = `Période en cours (${currentPeriod})`;
+        inPeriod.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.textContent = formatManifOptionLabel(m);
+            grpCurrent.appendChild(opt);
+        });
+        select.appendChild(grpCurrent);
+
+        const grpOther = document.createElement("optgroup");
+        grpOther.label = "Autres périodes";
+        otherPeriod.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.textContent = formatManifOptionLabel(m);
+            grpOther.appendChild(opt);
+        });
+        select.appendChild(grpOther);
+    } else {
+        const list = inPeriod.length > 0 ? inPeriod : otherPeriod;
+        list.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.textContent = formatManifOptionLabel(m);
+            select.appendChild(opt);
+        });
+    }
+
+    select.value = "";
+    openModal("modal-pick-manif-expense");
+    setTimeout(() => select.focus(), 50);
+}
+
+function onPickManifExpenseSelectChange(manifId) {
+    if (!manifId) return;
+    closeModal("modal-pick-manif-expense");
+    openManifestationExpenseModalDirectly(manifId);
+}
+
+function confirmPickManifForExpense(e) {
+    if (e) e.preventDefault();
+    const select = document.getElementById("pick-manif-expense-select");
+    const manifId = select ? select.value : "";
+    if (!manifId) return;
+    closeModal("modal-pick-manif-expense");
+    openManifestationExpenseModalDirectly(manifId);
 }
 
 function editFeteExpense(id) {
@@ -9499,7 +9593,7 @@ function getPeriodMonthIndex(d) {
 
 // --- LOGO PERSONALIZATION HELPERS ---
 function initLogo() {
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.43";
     const logoOpacityVal = localStorage.getItem("foyer_logo_opacity") !== null ? 
         Number(localStorage.getItem("foyer_logo_opacity")) : 0.05;
         
@@ -9518,8 +9612,8 @@ function initLogo() {
 
 function renderLogo(logoUrl, opacity) {
     const isDefault = !logoUrl || logoUrl.includes("logo.png") || logoUrl.includes("logo-sm.png") || logoUrl.includes("logo-192.png");
-    const smUrl = isDefault ? "logo-sm.png?v=8.42" : logoUrl;
-    const mdUrl = isDefault ? "logo-192.png?v=8.42" : logoUrl;
+    const smUrl = isDefault ? "logo-sm.png?v=8.43" : logoUrl;
+    const mdUrl = isDefault ? "logo-192.png?v=8.43" : logoUrl;
 
     const sidebarLogo = document.getElementById("sidebar-logo");
     if (sidebarLogo) sidebarLogo.src = smUrl;
@@ -9604,7 +9698,7 @@ function updateLogoOpacityFromRange(val) {
     const opacity = Number(val) / 100;
     localStorage.setItem("foyer_logo_opacity", opacity);
     
-    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
+    const logoUrl = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.43";
     renderLogo(logoUrl, opacity);
     
     const opacityValue = document.getElementById("logo-opacity-value");
@@ -9839,6 +9933,16 @@ function applyDashboardLinkedCardsVisibility(profile) {
         const hiddenByProfile = !!(profile && isCloudDb() && getPermForTab(profile, linkedTab) === "masqué");
         card.style.display = (hiddenGlobally || hiddenByProfile) ? "none" : "";
     });
+    const manifExpenseBtn = document.getElementById("btn-dashboard-manif-expense");
+    if (manifExpenseBtn) {
+        const hiddenGlobally = isTabGloballyHidden("manifestations");
+        const canWriteManif = hasWritePermission("manifestations");
+        if (hiddenGlobally || !canWriteManif) {
+            manifExpenseBtn.style.setProperty("display", "none", "important");
+        } else {
+            manifExpenseBtn.style.removeProperty("display");
+        }
+    }
 }
 
 // ============================================================================
@@ -15714,7 +15818,7 @@ function showFacturePreview(factureId) {
 
     currentPreviewFactureId = f.id;
     const emitter = getEmitterInfo();
-    const logoSrc = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.42";
+    const logoSrc = localStorage.getItem("foyer_logo_url") || "logo.png?v=8.43";
     const dateLong = formatIsoDateLongFR(f.date_emission);
     const totalAmt = Number(f.montant_total || 0);
 
